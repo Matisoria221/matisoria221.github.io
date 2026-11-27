@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "io.github.matisoria221.twa",
+        "sha256_cert_fingerprints": ["99:25:76:45:0E:85:C8:10:1B:55:32:9A:52:24:B4:D1:7E:6E:46:E9:EF:EF:6F:7E:F4:12:52:EA:7E:AA:BF:90"]
+      }
+    }]
