@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#2E7D32">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>DAM - Lista de Materiales Eléctricos</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon-192.png">
+    <link rel="stylesheet" href="comun.css">
+    <style>
+        .buscador {
+            position: sticky;
+            top: calc(68px + env(safe-area-inset-top));
+            z-index: 50;
+            background: var(--fondo);
+            padding: 6px 0 8px;
+        }
+        .filtros { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; }
+        .switch { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; color: #444; }
+        .switch input { width: 20px; height: 20px; }
+
+        details.categoria {
+            background: white; border-radius: 12px; margin-bottom: 10px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08); overflow: hidden;
+        }
+        details.categoria > summary {
+            list-style: none;
+            padding: 15px 16px;
+            font-weight: 700; font-size: 16px;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            cursor: pointer;
+        }
+        details.categoria > summary::-webkit-details-marker { display: none; }
+        details.categoria > summary .flecha { transition: transform .2s; color: #999; }
+        details.categoria[open] > summary { background: #e8f5e9; color: var(--prim); }
+        details.categoria[open] > summary .flecha { transform: rotate(90deg); }
+
+        .mat {
+            display: flex; justify-content: space-between; align-items: center; gap: 10px;
+            padding: 10px 14px; border-top: 1px solid #f0f0f0;
+        }
+        .mat.cargado { background: #f1f8e9; }
+        .mat-info { min-width: 0; flex: 1; }
+        .mat-nombre { font-weight: 600; font-size: 15px; }
+        .mat-unidad { font-size: 12px; color: #777; margin-top: 2px; }
+        .varillas { color: var(--verde); font-weight: 700; }
+        .chip {
+            border: 1px solid var(--prim); color: var(--prim); background: white;
+            border-radius: 999px; padding: 3px 9px; font-size: 12px; font-weight: 700; margin-top: 5px; margin-right: 4px;
+            cursor: pointer;
+        }
+
+        .custom-item {
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+            padding: 10px 0; border-top: 1px solid #f0f0f0;
+        }
+        .btn-x {
+            background: #fdecea; color: var(--rojo); border: none; border-radius: 10px;
+            width: 42px; height: 42px; font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+        }
+
+        .vinculo {
+            background: #e8f5e9; border: 1px solid #a5d6a7; color: #1b5e20; border-radius: 10px;
+            padding: 10px 12px; margin-bottom: 12px; font-size: 14px;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        }
+
+        .saved-list-card {
+            background: white; border-radius: 12px; padding: 14px; margin-bottom: 10px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        .saved-list-card.actual { outline: 2px solid var(--prim); }
+        .saved-list-title { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+        .saved-list-date { font-size: 13px; color: #666; line-height: 1.6; margin-bottom: 10px; }
+    </style>
+</head>
+<body class="con-barra">
+    <div class="header">
+        <img src="logo.png" alt="DAM">
+        <div>
+            <h1>Materiales</h1>
+            <p>Lista de materiales eléctricos</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab active" data-tab="materiales" onclick="cambiarTab('materiales')">📋 Lista</button>
+            <button class="tab" data-tab="listas" onclick="cambiarTab('listas')">💾 Guardadas</button>
+        </div>
+
+        <!-- ============ LISTA ============ -->
+        <div id="tab-materiales" class="tab-content active">
+            <div id="vinculoPresupuesto" class="vinculo hidden"></div>
+
+            <div class="card">
+                <div class="input-group">
+                    <label for="projectName">Obra / Proyecto</label>
+                    <input type="text" id="projectName" placeholder="Ej: Instalación Casa Rodríguez" autocomplete="off">
+                </div>
+                <div class="input-group" style="margin-bottom:0;">
+                    <label for="projectDate">Fecha</label>
+                    <input type="date" id="projectDate">
+                </div>
+            </div>
+
+            <div class="buscador">
+                <input type="search" class="campo" id="searchInput" placeholder="🔍 Buscar material..." autocomplete="off">
+                <div class="filtros">
+                    <label class="switch"><input type="checkbox" id="soloCargados"> Ver solo lo cargado</label>
+                    <button class="btn btn-sm btn-outline" id="btnPlegar">Cerrar todo</button>
+                </div>
+            </div>
+
+            <div id="categoriesContainer"></div>
+
+            <div class="card" style="border: 2px dashed #ffb74d;">
+                <div class="card-title" style="color: var(--naranja);">➕ Material que no está en la lista</div>
+                <div class="input-group">
+                    <input type="text" class="campo" id="customName" placeholder="Nombre del material">
+                </div>
+                <div class="input-row">
+                    <input type="text" class="campo" id="customUnit" placeholder="Unidad (ud, m, kg)">
+                    <button class="btn btn-warning" onclick="agregarMaterialPersonalizado()">Agregar</button>
+                </div>
+                <div id="customMaterialsList" style="margin-top:8px;"></div>
+            </div>
+
+            <div class="btn-row" style="margin-bottom:12px;">
+                <button class="btn btn-outline" onclick="nuevaLista()">🗑️ Nueva lista</button>
+            </div>
+        </div>
+
+        <!-- ============ GUARDADAS ============ -->
+        <div id="tab-listas" class="tab-content">
+            <div id="savedListsContainer"></div>
+        </div>
+    </div>
+
+    <div class="barra-accion" id="barraLista">
+        <div class="info">
+            <div class="grande" id="barraResumen">0 materiales</div>
+            <div class="chico" id="barraDetalle">Sin cambios</div>
+        </div>
+        <button class="btn btn-primary" onclick="opcionesCompartir()">📤</button>
+        <button class="btn btn-success" onclick="guardarLista()">💾 Guardar</button>
+    </div>
+
+    <script src="jspdf.umd.min.js"></script>
+    <script src="logo.js"></script>
+    <script src="comun.js"></script>
+    <script>
+        // IMPORTANTE: no cambiar el orden de los materiales dentro de cada categoría,
+        // las listas guardadas usan la posición. Para agregar nuevos, ponerlos al final.
+        const materialesPorCategoria = {
+            "Caños y Accesorios": [
+                { nombre: "Caño PVC 16mm", unidad: "metros", esVarillas: true },
+                { nombre: "Caño PVC 20mm", unidad: "metros", esVarillas: true },
+                { nombre: "Caño PVC 25mm", unidad: "metros", esVarillas: true },
+                { nombre: "Conectores 16mm", unidad: "ud" },
+                { nombre: "Conectores 20mm", unidad: "ud" },
+                { nombre: "Conectores 25mm", unidad: "ud" },
+                { nombre: "Empalmes 16mm", unidad: "ud" },
+                { nombre: "Empalmes 20mm", unidad: "ud" },
+                { nombre: "Empalmes 25mm", unidad: "ud" },
+                { nombre: "Grampas 16mm", unidad: "ud" },
+                { nombre: "Grampas 20mm", unidad: "ud" },
+                { nombre: "Grampas 25mm", unidad: "ud" },
+                { nombre: "Curvas 16mm", unidad: "ud" },
+                { nombre: "Curvas 20mm", unidad: "ud" },
+                { nombre: "Curvas 25mm", unidad: "ud" },
+            ],
+            "Cajas y Tapas": [
+                { nombre: "Caja Rectangular", unidad: "ud" },
+                { nombre: "Caja Rectangular exterior", unidad: "ud" },
+                { nombre: "Caja Cuadrada", unidad: "ud" },
+                { nombre: "Caja Octogonal Chica", unidad: "ud" },
+                { nombre: "Caja Octogonal Grande", unidad: "ud" },
+                { nombre: "Bastidores", unidad: "ud" },
+                { nombre: "Tapa Decorativa", unidad: "ud" },
+                { nombre: "Tapones Ciegos", unidad: "ud" },
+                { nombre: "Tapas Ciegas", unidad: "ud" },
+                { nombre: "Caja estanca", unidad: "ud" },
+            ],
+            "Cables - Sección 1.5mm": [
+                { nombre: "Cable 1.5mm Negro", unidad: "metros" },
+                { nombre: "Cable 1.5mm Marrón", unidad: "metros" },
+                { nombre: "Cable 1.5mm Azul", unidad: "metros" },
+                { nombre: "Cable 1.5mm Rojo", unidad: "metros" },
+                { nombre: "Cable 1.5mm Verde/Amarillo", unidad: "metros" },
+            ],
+            "Cables - Sección 2.5mm": [
+                { nombre: "Cable 2.5mm Negro", unidad: "metros" },
+                { nombre: "Cable 2.5mm Marrón", unidad: "metros" },
+                { nombre: "Cable 2.5mm Azul", unidad: "metros" },
+                { nombre: "Cable 2.5mm Rojo", unidad: "metros" },
+                { nombre: "Cable 2.5mm Verde/Amarillo", unidad: "metros" },
+            ],
+            "Cables - Sección 4mm": [
+                { nombre: "Cable 4mm Negro", unidad: "metros" },
+                { nombre: "Cable 4mm Marrón", unidad: "metros" },
+                { nombre: "Cable 4mm Azul", unidad: "metros" },
+                { nombre: "Cable 4mm Rojo", unidad: "metros" },
+                { nombre: "Cable 4mm Verde/Amarillo", unidad: "metros" },
+            ],
+            "Cables - Sección 6mm": [
+                { nombre: "Cable 6mm Negro", unidad: "metros" },
+                { nombre: "Cable 6mm Marrón", unidad: "metros" },
+                { nombre: "Cable 6mm Azul", unidad: "metros" },
+                { nombre: "Cable 6mm Rojo", unidad: "metros" },
+                { nombre: "Cable 6mm Verde/Amarillo", unidad: "metros" },
+            ],
+            "Cables Especiales": [
+                { nombre: "Cable Proto 2x2.5mm", unidad: "metros" },
+                { nombre: "Cable Proto 2x4mm", unidad: "metros" },
+                { nombre: "Cable Proto 2x6mm", unidad: "metros" },
+                { nombre: "Cable Proto 3x2.5mm", unidad: "metros" },
+                { nombre: "Cable Proto 3x4mm", unidad: "metros" },
+                { nombre: "Cable Proto 3x6mm", unidad: "metros" },
+                { nombre: "Cable Pre-ensamblado 2x4mm", unidad: "metros" },
+                { nombre: "Cable Pre-ensamblado 2x6mm", unidad: "metros" },
+                { nombre: "Cable Pre-ensamblado 2x10mm", unidad: "metros" },
+            ],
+            "Conexiones": [
+                { nombre: "Morsetos 4mm", unidad: "ud" },
+                { nombre: "Morsetos 6mm", unidad: "ud" },
+                { nombre: "Morsetos 10mm", unidad: "ud" },
+                { nombre: "Cinta aislante x15m", unidad: "ud" },
+                { nombre: "Cinta aislante x20m", unidad: "ud" },
+            ],
+            "Tableros": [
+                { nombre: "Tablero Aéreo 8 Polos", unidad: "ud" },
+                { nombre: "Tablero Aéreo 16 Polos", unidad: "ud" },
+                { nombre: "Tablero Para Embutir 8 Polos", unidad: "ud" },
+                { nombre: "Tablero Para Embutir 16 Polos", unidad: "ud" },
+            ],
+            "Protecciones": [
+                { nombre: "Térmica 10A", unidad: "ud" },
+                { nombre: "Térmica 16A", unidad: "ud" },
+                { nombre: "Térmica 20A", unidad: "ud" },
+                { nombre: "Térmica 25A", unidad: "ud" },
+                { nombre: "Térmica 32A", unidad: "ud" },
+                { nombre: "Disyuntor 25A 30mA", unidad: "ud" },
+                { nombre: "Disyuntor 40A 30mA", unidad: "ud" },
+                { nombre: "Disyuntor 63A 30mA", unidad: "ud" },
+            ],
+            "Módulos": [
+                { nombre: "Módulo Toma Corriente 10A", unidad: "ud" },
+                { nombre: "Módulo Toma Corriente 20A", unidad: "ud" },
+                { nombre: "Módulo Toma Corriente Exterior", unidad: "ud" },
+                { nombre: "Módulo Llave 1 Punto", unidad: "ud" },
+                { nombre: "Módulo Combinada", unidad: "ud" },
+            ],
+            "Iluminación": [
+                { nombre: "Foco LED 9W", unidad: "ud" },
+                { nombre: "Foco LED 12W", unidad: "ud" },
+                { nombre: "Foco LED 15W", unidad: "ud" },
+                { nombre: "Plafón", unidad: "ud" },
+                { nombre: "Porta Foco colgante", unidad: "ud" },
+                { nombre: "Porta Foco de pared", unidad: "ud" },
+            ],
+            "Puesta a Tierra": [
+                { nombre: "Jabalina 1.5 m", unidad: "ud" },
+                { nombre: "Jabalina 2 m", unidad: "ud" },
+                { nombre: "Caja de Inspección PAT", unidad: "ud" },
+                { nombre: "Morseto de conexión", unidad: "ud" },
+            ],
+            "Fijaciones": [
+                { nombre: "Tornillos 6mm", unidad: "ud" },
+                { nombre: "Tornillos 8mm", unidad: "ud" },
+                { nombre: "Taco durlock 6mm", unidad: "ud" },
+                { nombre: "Taco durlock 8mm", unidad: "ud" },
+                { nombre: "Taco Fisher 6mm", unidad: "ud" },
+                { nombre: "Taco Fisher 8mm", unidad: "ud" },
+            ],
+            "Cablecanal": [
+                { nombre: "Cablecanal 12x12mm", unidad: "metros" },
+                { nombre: "Cablecanal 20x12mm", unidad: "metros" },
+                { nombre: "Cablecanal 25x16mm", unidad: "metros" },
+                { nombre: "Cablecanal 40x25mm", unidad: "metros" },
+                { nombre: "Esquineros Cablecanal", unidad: "ud" },
+                { nombre: "Uniones Cablecanal", unidad: "ud" },
+                { nombre: "Tapas Cablecanal", unidad: "ud" },
+            ],
+        };
+
+        const CATEGORIAS = Object.keys(materialesPorCategoria);
+
+        // Estado de la lista actual
+        let cantidades = {};
+        let materialesPersonalizados = [];
+        let listaActualId = null;     // si se cargó una lista guardada, se actualiza esa
+        let presupuestoVinculado = null; // { id, numero }
+        let hayCambios = false;
+        let listasGuardadas = LS.get('listasGuardadas', []);
+
+        const clave = (cat, idx) => cat + '_' + idx;
+
+        function normalizar(s) {
+            return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        }
+
+        function calcularVarillas(metros) {
+            if (!metros) return 0;
+            return Math.ceil(metros / 3);
+        }
+
+        // ================= DIBUJAR LISTA =================
+        // Se dibuja una sola vez; los cambios de cantidad actualizan solo la fila (no se cierra nada ni se pierde el filtro)
+        function renderizarCategorias() {
+            const container = document.getElementById('categoriesContainer');
+            container.innerHTML = CATEGORIAS.map((cat, ci) => `
+                <details class="categoria" data-cat="${esc(cat)}">
+                    <summary>
+                        <span>${esc(cat)}</span>
+                        <span><span class="badge hidden" id="badge-${ci}"></span> <span class="flecha">▶</span></span>
+                    </summary>
+                    ${materialesPorCategoria[cat].map((m, idx) => `
+                        <div class="mat" data-key="${esc(clave(cat, idx))}" data-buscar="${esc(normalizar(m.nombre + ' ' + cat))}">
+                            <div class="mat-info">
+                                <div class="mat-nombre">${esc(m.nombre)}</div>
+                                <div class="mat-unidad">${esc(m.unidad)}${m.esVarillas ? ' · <span class="varillas"></span>' : ''}</div>
+                                ${m.unidad === 'metros' ? '<button class="chip" data-suma="10">+10</button><button class="chip" data-suma="50">+50</button>' : ''}
+                            </div>
+                            <div class="qty">
+                                <button type="button" data-paso="-1">−</button>
+                                <input type="number" inputmode="numeric" min="0" step="any" value="">
+                                <button type="button" data-paso="1">+</button>
+                            </div>
+                        </div>`).join('')}
+                </details>
+            `).join('');
+            actualizarTodo();
+        }
+
+        function filaDe(key) {
+            return document.querySelector(`.mat[data-key="${CSS.escape(key)}"]`);
+        }
+
+        function pintarFila(fila) {
+            const key = fila.dataset.key;
+            const cant = cantidades[key] || 0;
+            const inp = fila.querySelector('input');
+            if (document.activeElement !== inp) inp.value = cant || '';
+            fila.classList.toggle('cargado', cant > 0);
+            const v = fila.querySelector('.varillas');
+            if (v) v.textContent = cant ? `${calcularVarillas(cant)} varillas de 3m` : '';
+        }
+
+        function pintarBadges() {
+            CATEGORIAS.forEach((cat, ci) => {
+                const n = materialesPorCategoria[cat].filter((m, idx) => (cantidades[clave(cat, idx)] || 0) > 0).length;
+                const b = document.getElementById('badge-' + ci);
+                b.textContent = n + (n === 1 ? ' cargado' : ' cargados');
+                b.classList.toggle('hidden', n === 0);
+            });
+        }
+
+        function actualizarTodo() {
+            document.querySelectorAll('.mat').forEach(pintarFila);
+            pintarBadges();
+            renderizarMaterialesPersonalizados();
+            actualizarResumen();
+            aplicarFiltro();
+        }
+
+        function setCantidad(key, valor) {
+            const v = Math.max(0, Math.round((parseFloat(valor) || 0) * 100) / 100);
+            if (v > 0) cantidades[key] = v; else delete cantidades[key];
+            const fila = filaDe(key);
+            if (fila) pintarFila(fila);
+            pintarBadges();
+            marcarCambio();
+        }
+
+        // Eventos de toda la lista (botones −, +, chips y campos)
+        const cont = document.getElementById('categoriesContainer');
+        cont.addEventListener('click', e => {
+            const fila = e.target.closest('.mat');
+            if (!fila) return;
+            const key = fila.dataset.key;
+            const paso = e.target.dataset.paso;
+            const suma = e.target.dataset.suma;
+            if (paso) setCantidad(key, (cantidades[key] || 0) + Number(paso));
+            if (suma) setCantidad(key, (cantidades[key] || 0) + Number(suma));
+        });
+        cont.addEventListener('change', e => {
+            const fila = e.target.closest('.mat');
+            if (fila && e.target.tagName === 'INPUT') setCantidad(fila.dataset.key, e.target.value);
+        });
+        cont.addEventListener('focusin', e => {
+            if (e.target.tagName === 'INPUT') e.target.select();
+        });
+
+        // ================= BÚSQUEDA Y FILTRO =================
+        function aplicarFiltro() {
+            const q = normalizar(document.getElementById('searchInput').value.trim());
+            const solo = document.getElementById('soloCargados').checked;
+            const palabras = q ? q.split(/\s+/) : [];
+
+            document.querySelectorAll('details.categoria').forEach(det => {
+                let visibles = 0;
+                det.querySelectorAll('.mat').forEach(fila => {
+                    const okTexto = palabras.every(w => fila.dataset.buscar.includes(w));
+                    const okCarga = !solo || (cantidades[fila.dataset.key] || 0) > 0;
+                    const ver = okTexto && okCarga;
+                    fila.classList.toggle('hidden', !ver);
+                    if (ver) visibles++;
+                });
+                det.classList.toggle('hidden', visibles === 0);
+                if ((q || solo) && visibles > 0) det.open = true;
+            });
+        }
+        document.getElementById('searchInput').addEventListener('input', aplicarFiltro);
+        document.getElementById('soloCargados').addEventListener('change', aplicarFiltro);
+        document.getElementById('btnPlegar').addEventListener('click', () => {
+            document.querySelectorAll('details.categoria').forEach(d => d.open = false);
+            window.scrollTo(0, 0);
+        });
+
+        // ================= MATERIALES PERSONALIZADOS =================
+        function agregarMaterialPersonalizado() {
+            const nombre = document.getElementById('customName').value.trim();
+            const unidad = document.getElementById('customUnit').value.trim() || 'ud';
+            if (!nombre) { toast('Escribí el nombre del material', 'error'); return; }
+
+            materialesPersonalizados.push({ nombre, unidad, cantidad: 1 });
+            document.getElementById('customName').value = '';
+            document.getElementById('customUnit').value = '';
+            renderizarMaterialesPersonalizados();
+            marcarCambio();
+        }
+
+        function renderizarMaterialesPersonalizados() {
+            const c = document.getElementById('customMaterialsList');
+            c.innerHTML = materialesPersonalizados.map((m, idx) => `
+                <div class="custom-item">
+                    <div class="mat-info">
+                        <div class="mat-nombre">${esc(m.nombre)}</div>
+                        <div class="mat-unidad">${esc(m.unidad)}</div>
+                    </div>
+                    <div class="qty">
+                        <button type="button" onclick="cambiarCantidadPersonalizado(${idx}, -1)">−</button>
+                        <input type="number" inputmode="numeric" step="any" value="${m.cantidad}" onchange="actualizarCantidadPersonalizado(${idx}, this.value)">
+                        <button type="button" onclick="cambiarCantidadPersonalizado(${idx}, 1)">+</button>
+                    </div>
+                    <button class="btn-x" onclick="eliminarMaterialPersonalizado(${idx})" aria-label="Eliminar">✕</button>
+                </div>`).join('');
+        }
+
+        function cambiarCantidadPersonalizado(idx, cambio) {
+            const m = materialesPersonalizados[idx];
+            m.cantidad = Math.max(0, (m.cantidad || 0) + cambio);
+            renderizarMaterialesPersonalizados();
+            marcarCambio();
+        }
+
+        function actualizarCantidadPersonalizado(idx, valor) {
+            materialesPersonalizados[idx].cantidad = Math.max(0, parseFloat(valor) || 0);
+            marcarCambio();
+        }
+
+        function eliminarMaterialPersonalizado(idx) {
+            if (confirm(`¿Quitar "${materialesPersonalizados[idx].nombre}"?`)) {
+                materialesPersonalizados.splice(idx, 1);
+                renderizarMaterialesPersonalizados();
+                marcarCambio();
+            }
+        }
+
+        // ================= RESUMEN Y BORRADOR =================
+        function obtenerMaterialesConCantidad() {
+            const materiales = [];
+            CATEGORIAS.forEach(categoria => {
+                materialesPorCategoria[categoria].forEach((m, idx) => {
+                    const cantidad = cantidades[clave(categoria, idx)] || 0;
+                    if (cantidad > 0) {
+                        materiales.push({ categoria, nombre: m.nombre, cantidad, unidad: m.unidad, esVarillas: !!m.esVarillas });
+                    }
+                });
+            });
+            materialesPersonalizados.forEach(m => {
+                if (m.cantidad > 0) {
+                    materiales.push({ categoria: 'Otros materiales', nombre: m.nombre, cantidad: m.cantidad, unidad: m.unidad });
+                }
+            });
+            return materiales;
+        }
+
+        function actualizarResumen() {
+            const mats = obtenerMaterialesConCantidad();
+            const cats = new Set(mats.map(m => m.categoria));
+            document.getElementById('barraResumen').textContent =
+                mats.length + (mats.length === 1 ? ' material' : ' materiales');
+            let det = cats.size + (cats.size === 1 ? ' categoría' : ' categorías');
+            if (listaActualId) det += hayCambios ? ' · cambios sin guardar' : ' · guardada';
+            else if (mats.length) det += ' · sin guardar';
+            document.getElementById('barraDetalle').textContent = det;
+        }
+
+        function marcarCambio() {
+            hayCambios = true;
+            actualizarResumen();
+            guardarBorrador();
+            if (document.getElementById('soloCargados').checked) aplicarFiltro();
+        }
+
+        function guardarBorrador() {
+            LS.set('borradorMateriales', {
+                nombre: document.getElementById('projectName').value,
+                fecha: document.getElementById('projectDate').value,
+                cantidades, materialesPersonalizados, listaActualId, presupuestoVinculado, hayCambios
+            });
+        }
+
+        function aplicarEstado(e) {
+            document.getElementById('projectName').value = e.nombre || '';
+            document.getElementById('projectDate').value = e.fecha || hoyISO();
+            cantidades = { ...(e.cantidades || {}) };
+            materialesPersonalizados = JSON.parse(JSON.stringify(e.materialesPersonalizados || []));
+            listaActualId = e.listaActualId || null;
+            presupuestoVinculado = e.presupuestoVinculado || null;
+            hayCambios = !!e.hayCambios;
+            pintarVinculo();
+            actualizarTodo();
+        }
+
+        function hayContenido() {
+            return obtenerMaterialesConCantidad().length > 0 || document.getElementById('projectName').value.trim();
+        }
+
+        function pintarVinculo() {
+            const el = document.getElementById('vinculoPresupuesto');
+            if (!presupuestoVinculado) { el.classList.add('hidden'); return; }
+            el.innerHTML = `<span>📝 Vinculada al presupuesto <strong>N° ${esc(presupuestoVinculado.numero)}</strong></span>
+                <a class="btn btn-sm btn-success" href="presupuestos.html?ver=${presupuestoVinculado.id}">Ver</a>`;
+            el.classList.remove('hidden');
+        }
+
+        // ================= GUARDAR / CARGAR =================
+        function guardarLista() {
+            const nombre = document.getElementById('projectName').value.trim();
+            if (!nombre) {
+                toast('Poné un nombre a la obra', 'error');
+                document.getElementById('projectName').focus();
+                return;
+            }
+            const materiales = obtenerMaterialesConCantidad();
+            if (materiales.length === 0) { toast('No hay materiales cargados', 'error'); return; }
+
+            const datos = {
+                nombre,
+                fecha: document.getElementById('projectDate').value,
+                fechaGuardado: new Date().toISOString(),
+                cantidades: { ...cantidades },
+                materialesPersonalizados: JSON.parse(JSON.stringify(materialesPersonalizados)),
+                totalItems: materiales.length,
+                presupuestoId: presupuestoVinculado ? presupuestoVinculado.id : null,
+                presupuestoNumero: presupuestoVinculado ? presupuestoVinculado.numero : null
+            };
+
+            listasGuardadas = LS.get('listasGuardadas', []);
+            const i = listaActualId ? listasGuardadas.findIndex(l => l.id === listaActualId) : -1;
+            if (i >= 0) {
+                listasGuardadas[i] = { ...listasGuardadas[i], ...datos };
+                toast('Lista actualizada', 'ok');
+            } else {
+                listaActualId = Date.now();
+                listasGuardadas.push({ id: listaActualId, ...datos });
+                toast('Lista guardada', 'ok');
+            }
+            LS.set('listasGuardadas', listasGuardadas);
+            hayCambios = false;
+            actualizarResumen();
+            guardarBorrador();
+        }
+
+        function cargarLista(id, sinPreguntar) {
+            const lista = listasGuardadas.find(l => l.id === id);
+            if (!lista) return;
+            if (!sinPreguntar && hayCambios && hayContenido() && listaActualId !== id &&
+                !confirm('Tenés cambios sin guardar en la lista actual. ¿Cargar esta igual?')) return;
+
+            aplicarEstado({
+                nombre: lista.nombre,
+                fecha: lista.fecha,
+                cantidades: lista.cantidades,
+                materialesPersonalizados: lista.materialesPersonalizados,
+                listaActualId: lista.id,
+                presupuestoVinculado: lista.presupuestoId ? { id: lista.presupuestoId, numero: lista.presupuestoNumero } : null,
+                hayCambios: false
+            });
+            guardarBorrador();
+            cambiarTab('materiales');
+            toast('Lista cargada: ' + lista.nombre);
+        }
+
+        function eliminarLista(id) {
+            if (!confirm('¿Eliminar esta lista guardada?')) return;
+            listasGuardadas = listasGuardadas.filter(l => l.id !== id);
+            LS.set('listasGuardadas', listasGuardadas);
+            if (listaActualId === id) { listaActualId = null; hayCambios = true; actualizarResumen(); guardarBorrador(); }
+            renderizarListasGuardadas();
+        }
+
+        function nuevaLista() {
+            if (hayCambios && hayContenido() && !confirm('¿Empezar una lista nueva? Lo que no guardaste se pierde.')) return;
+            aplicarEstado({ fecha: hoyISO() });
+            guardarBorrador();
+            window.scrollTo(0, 0);
+        }
+
+        function renderizarListasGuardadas() {
+            listasGuardadas = LS.get('listasGuardadas', []);
+            const c = document.getElementById('savedListsContainer');
+            if (listasGuardadas.length === 0) {
+                c.innerHTML = `<div class="card vacio"><div style="font-size:48px;">📋</div>
+                    <h3>No hay listas guardadas</h3><p>Guardá tu primera lista desde la pestaña Lista</p></div>`;
+                return;
+            }
+            c.innerHTML = listasGuardadas.slice().reverse().map(l => `
+                <div class="saved-list-card ${l.id === listaActualId ? 'actual' : ''}">
+                    <div class="saved-list-title">${esc(l.nombre)}</div>
+                    <div class="saved-list-date">
+                        📅 Obra: ${formatDate(l.fecha)} · 💾 ${formatDate(l.fechaGuardado)}<br>
+                        📊 ${l.totalItems} materiales
+                        ${l.presupuestoId ? `<br><span class="badge verde">📝 Presupuesto N° ${esc(l.presupuestoNumero)}</span>` : ''}
+                    </div>
+                    <div class="btn-row">
+                        <button class="btn btn-primary" onclick="cargarLista(${l.id})">Abrir</button>
+                        ${l.presupuestoId ? `<a class="btn btn-outline" href="presupuestos.html?ver=${l.presupuestoId}">Presupuesto</a>` : ''}
+                        <button class="btn btn-danger" style="flex:0 0 auto; width:auto;" onclick="eliminarLista(${l.id})">🗑️</button>
+                    </div>
+                </div>`).join('');
+        }
+
+        function cambiarTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById('tab-' + tab).classList.add('active');
+            document.getElementById('barraLista').classList.toggle('hidden', tab !== 'materiales');
+            document.body.classList.toggle('con-barra', tab === 'materiales');
+            if (tab === 'listas') renderizarListasGuardadas();
+            window.scrollTo(0, 0);
+        }
+
+        // ================= COMPARTIR =================
+        function opcionesCompartir() {
+            if (obtenerMaterialesConCantidad().length === 0) { toast('No hay materiales cargados', 'error'); return; }
+            abrirHoja('Enviar lista de materiales', [
+                { texto: '💬 Enviar como texto (WhatsApp)', clase: 'btn-success', accion: compartirComoTexto },
+                { texto: '📄 Enviar PDF', clase: 'btn-primary', accion: () => compartirPDF(crearPDF(), archivoPDF(), 'Lista de materiales') },
+                { texto: '⬇ Descargar PDF', accion: () => crearPDF().save(archivoPDF()) }
+            ]);
+        }
+
+        function textoCantidad(m) {
+            let t = `${formatCantidad(m.cantidad)} ${m.unidad === 'metros' ? 'm' : m.unidad}`;
+            if (m.esVarillas) t += ` (${calcularVarillas(m.cantidad)} varillas)`;
+            return t;
+        }
+
+        function agrupar(materiales) {
+            const g = {};
+            materiales.forEach(m => { (g[m.categoria] = g[m.categoria] || []).push(m); });
+            return g;
+        }
+
+        function compartirComoTexto() {
+            const mats = obtenerMaterialesConCantidad();
+            const nombre = document.getElementById('projectName').value.trim();
+            const fecha = formatDate(document.getElementById('projectDate').value);
+            let t = `*Lista de materiales*${nombre ? '\n' + nombre : ''}\n${fecha}\n`;
+            const g = agrupar(mats);
+            Object.keys(g).forEach(cat => {
+                t += `\n*${cat}*\n`;
+                g[cat].forEach(m => { t += `• ${m.nombre}: ${textoCantidad(m)}\n`; });
+            });
+            t += `\nTotal: ${mats.length} materiales`;
+            compartirTexto(t);
+        }
+
+        function archivoPDF() {
+            const nombre = document.getElementById('projectName').value.trim() || 'Sin_nombre';
+            return `Materiales_${nombreArchivo(nombre)}_${document.getElementById('projectDate').value || hoyISO()}.pdf`;
+        }
+
+        function crearPDF() {
+            const materiales = obtenerMaterialesConCantidad();
+            const cfg = getConfig();
+            const projectName = document.getElementById('projectName').value.trim() || 'Sin nombre';
+            const projectDate = document.getElementById('projectDate').value || hoyISO();
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const margin = 20;
+            const pageWidth = doc.internal.pageSize.width;
+            const LIMITE = 272;
+            let y;
+
+            // Encabezado
+            doc.setFillColor(46, 125, 50);
+            doc.rect(0, 0, pageWidth, 36, 'F');
+            doc.addImage(LOGO_B64, 'PNG', margin, 5, 26, 26);
+            doc.setTextColor(255, 255, 255);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(20);
+            doc.text('Lista de Materiales', pageWidth - margin, 17, { align: 'right' });
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(11);
+            doc.text(`${cfg.empresa} - ${cfg.rubro}`, pageWidth - margin, 26, { align: 'right' });
+
+            y = 48;
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(14);
+            doc.setFont('helvetica', 'bold');
+            doc.splitTextToSize('Obra: ' + projectName, pageWidth - 2 * margin).forEach(l => { doc.text(l, margin, y); y += 7; });
+            doc.setFont('helvetica', 'normal');
+            doc.setFontSize(10);
+            doc.text('Fecha: ' + formatDate(projectDate), margin, y);
+            if (presupuestoVinculado) doc.text('Presupuesto N° ' + presupuestoVinculado.numero, pageWidth - margin, y, { align: 'right' });
+            y += 6;
+            doc.setLineWidth(0.5);
+            doc.line(margin, y, pageWidth - margin, y);
+            y += 10;
+
+            const g = agrupar(materiales);
+            Object.keys(g).forEach(categoria => {
+                if (y + 20 > LIMITE) { doc.addPage(); y = 20; }
+                doc.setFillColor(232, 245, 233);
+                doc.rect(margin, y - 5, pageWidth - 2 * margin, 8, 'F');
+                doc.setFontSize(11);
+                doc.setFont('helvetica', 'bold');
+                doc.setTextColor(46, 125, 50);
+                doc.text(categoria, margin + 3, y);
+                doc.setTextColor(0, 0, 0);
+                y += 8;
+
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(10);
+                g[categoria].forEach(m => {
+                    if (y + 7 > LIMITE) { doc.addPage(); y = 20; }
+                    doc.rect(margin + 3, y - 3.2, 3.5, 3.5); // casilla para tildar
+                    doc.text(m.nombre, margin + 10, y);
+                    doc.text(textoCantidad(m), pageWidth - margin, y, { align: 'right' });
+                    doc.setDrawColor(230);
+                    doc.line(margin + 10, y + 2, pageWidth - margin, y + 2);
+                    doc.setDrawColor(0);
+                    y += 7;
+                });
+                y += 4;
+            });
+
+            if (y + 20 > LIMITE) { doc.addPage(); y = 20; }
+            y += 4;
+            doc.line(margin, y, pageWidth - margin, y);
+            y += 8;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(11);
+            doc.text(`Total de materiales distintos: ${materiales.length}`, margin, y);
+
+            // Pie en todas las páginas
+            const total = doc.internal.getNumberOfPages();
+            for (let i = 1; i <= total; i++) {
+                doc.setPage(i);
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(8);
+                doc.setTextColor(128, 128, 128);
+                const pie = `${cfg.empresa} - ${cfg.rubro}${cfg.whatsapp ? ' - WhatsApp: ' + cfg.whatsapp : ''}`;
+                doc.text(pie, pageWidth / 2, 287, { align: 'center' });
+                doc.text(`Página ${i} de ${total}`, pageWidth - margin, 287, { align: 'right' });
+            }
+            doc.setTextColor(0);
+            return doc;
+        }
+
+        // ================= INICIO =================
+        ['projectName', 'projectDate'].forEach(id => {
+            document.getElementById(id).addEventListener('input', marcarCambio);
+        });
+
+        renderizarCategorias();
+
+        // ¿Viene desde un presupuesto? (materiales.html?presupuesto=ID)
+        const params = new URLSearchParams(location.search);
+        const idPres = Number(params.get('presupuesto'));
+        const borrador = LS.get('borradorMateriales', null);
+
+        if (idPres) {
+            history.replaceState(null, '', 'materiales.html');
+            const pres = LS.get('presupuestos', []).find(p => p.id === idPres);
+            const existente = listasGuardadas.find(l => l.presupuestoId === idPres);
+            if (borrador) aplicarEstado(borrador);
+            if (existente) {
+                cargarLista(existente.id, listaActualId === existente.id);
+            } else if (pres) {
+                if (!(borrador && borrador.hayCambios && (Object.keys(borrador.cantidades || {}).length || borrador.nombre)) ||
+                    confirm('Tenés una lista sin guardar. ¿Empezar una nueva para este presupuesto?')) {
+                    const nombre = pres.cliente.nombre + (pres.cliente.direccion ? ' - ' + pres.cliente.direccion : '');
+                    aplicarEstado({ nombre, fecha: hoyISO(), presupuestoVinculado: { id: pres.id, numero: pres.numero }, hayCambios: true });
+                    guardarBorrador();
+                    toast('Lista nueva para el presupuesto N° ' + pres.numero);
+                }
+            }
+        } else if (borrador) {
+            aplicarEstado(borrador);
+        } else {
+            document.getElementById('projectDate').value = hoyISO();
+            actualizarResumen();
+        }
+
+        navInferior('materiales');
+    </script>
+</body>
+</html>

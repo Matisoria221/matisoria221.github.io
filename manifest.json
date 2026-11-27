@@ -1,0 +1,22 @@
+{
+  "id": "./",
+  "name": "DAM Instalaciones Eléctricas",
+  "short_name": "DAM",
+  "description": "Presupuestos y listas de materiales para instalaciones eléctricas",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#7ED957",
+  "theme_color": "#2E7D32",
+  "lang": "es-AR",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Nuevo presupuesto", "url": "./presupuestos.html", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] },
+    { "name": "Lista de materiales", "url": "./materiales.html", "icons": [{ "src": "icon-192.png", "sizes": "192x192" }] }
+  ]
+}

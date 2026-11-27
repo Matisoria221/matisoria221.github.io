@@ -1,0 +1,1078 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#2E7D32">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>DAM - Presupuestos Eléctricos</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon-192.png">
+    <link rel="stylesheet" href="comun.css">
+    <style>
+        .item {
+            background: #f7f9fb;
+            padding: 10px;
+            border-radius: 10px;
+            margin-bottom: 8px;
+            border: 1px solid #edf0f3;
+        }
+        .item-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+        .item-description { font-weight: 600; }
+        .item-cat { font-size: 12px; color: #888; }
+        .item-price { font-weight: 800; color: var(--prim); white-space: nowrap; }
+        .item-bottom { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; gap: 8px; }
+        .item-detail { font-size: 13px; color: #666; }
+        .btn-x {
+            background: #fdecea; color: var(--rojo); border: none; border-radius: 10px;
+            width: 42px; height: 42px; font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0;
+        }
+
+        .totals { background: #f5f7fa; padding: 14px; border-radius: 10px; margin-top: 12px; }
+        .total-row { display: flex; justify-content: space-between; padding: 6px 0; font-size: 15px; }
+        .total-row.final { border-top: 2px solid #ddd; margin-top: 6px; padding-top: 10px; font-size: 19px; font-weight: 800; color: var(--prim); }
+        .discount-row { color: var(--rojo); }
+
+        .resultados-busqueda { max-height: 260px; overflow-y: auto; margin-top: -4px; margin-bottom: 12px; }
+        .resultado {
+            padding: 10px 12px; border-bottom: 1px solid #eee; cursor: pointer;
+        }
+        .resultado:active { background: #e8f5e9; }
+        .resultado .r-desc { font-weight: 600; }
+        .resultado .r-det { font-size: 12px; color: #777; }
+        .seleccionado {
+            background: #e8f5e9; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px;
+            font-size: 14px; color: #1b5e20;
+        }
+
+        .presupuesto-item {
+            background: white; padding: 14px; border-radius: 12px; margin-bottom: 10px;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+        }
+        .presupuesto-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; gap: 8px; }
+        .presupuesto-numero { font-weight: 800; color: var(--prim); }
+        .presupuesto-total { font-weight: 800; font-size: 18px; color: var(--verde); }
+        .presupuesto-info { font-size: 14px; color: #555; margin-bottom: 3px; }
+        .presupuesto-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+        .presupuesto-actions .btn { min-height: 44px; font-size: 14px; padding: 10px; }
+        .resaltado { outline: 3px solid #ffb300; }
+
+        .precio-cat {
+            background: var(--prim); color: white; padding: 9px 12px; margin-top: 14px;
+            border-radius: 8px; font-weight: 700; font-size: 14px;
+        }
+        .precio-fila {
+            background: #fff; padding: 10px 4px; border-bottom: 1px solid #eee;
+            display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        }
+        .precio-fila input {
+            width: 110px; padding: 8px; border: 2px solid var(--borde); border-radius: 8px; font-size: 16px; text-align: right;
+        }
+        .editando-aviso {
+            background: #fff3e0; color: #8a4b00; border: 1px solid #ffcc80; border-radius: 10px;
+            padding: 10px 12px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px;
+        }
+    </style>
+</head>
+<body class="con-barra">
+    <div class="header">
+        <img src="logo.png" alt="DAM">
+        <div>
+            <h1>Presupuestos</h1>
+            <p>Instalaciones Eléctricas</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="tabs">
+            <button class="tab active" data-tab="nuevo" onclick="switchTab('nuevo')">Nuevo</button>
+            <button class="tab" data-tab="guardados" onclick="switchTab('guardados')">Guardados</button>
+            <button class="tab" data-tab="precios" onclick="switchTab('precios')">Precios</button>
+        </div>
+
+        <!-- ============ NUEVO ============ -->
+        <div id="tab-nuevo" class="tab-content active">
+            <div id="avisoEdicion" class="editando-aviso hidden">
+                <span id="avisoEdicionTexto">Editando presupuesto</span>
+                <button class="btn btn-sm btn-secondary" onclick="cancelarEdicion()">Cancelar</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Datos del Cliente</div>
+                <div class="input-group">
+                    <label>Nombre del Cliente *</label>
+                    <input type="text" id="clienteNombre" placeholder="Juan Pérez" autocomplete="off">
+                </div>
+                <div class="input-group">
+                    <label>Dirección</label>
+                    <input type="text" id="clienteDireccion" placeholder="Av. Corrientes 1234" autocomplete="off">
+                </div>
+                <div class="input-group">
+                    <label>Teléfono</label>
+                    <input type="tel" id="clienteTelefono" inputmode="tel" placeholder="263-1234567" autocomplete="off">
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Agregar Ítems</div>
+
+                <div class="input-group">
+                    <label>Buscar ítem</label>
+                    <input type="search" id="buscarItem" placeholder="🔍 Ej: toma, tablero, boca..." autocomplete="off" oninput="buscarItems()">
+                </div>
+                <div id="resultadosBusqueda" class="resultados-busqueda hidden"></div>
+
+                <div class="input-group">
+                    <label>o elegí por categoría</label>
+                    <select id="categoria" onchange="cargarItems()">
+                        <option value="">Seleccione una categoría</option>
+                    </select>
+                </div>
+                <div class="input-group" id="grupoItem">
+                    <label>Ítem</label>
+                    <select id="item">
+                        <option value="">Seleccione un ítem</option>
+                    </select>
+                </div>
+                <div id="conceptoManual" class="hidden">
+                    <div class="input-group">
+                        <label>Descripción</label>
+                        <input type="text" id="descripcionManual" placeholder="Ej: Trabajo de albañilería adicional">
+                    </div>
+                    <div class="input-group">
+                        <label>Precio Unitario ($)</label>
+                        <input type="number" id="precioManual" inputmode="decimal" step="any" placeholder="0">
+                    </div>
+                </div>
+                <div class="input-group">
+                    <label>Cantidad</label>
+                    <div class="qty">
+                        <button type="button" onclick="pasoCantidad(-1)">−</button>
+                        <input type="number" id="cantidad" value="1" min="0" step="any" inputmode="decimal" style="flex:1; width:auto;">
+                        <button type="button" onclick="pasoCantidad(1)">+</button>
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="agregarItem()">➕ Agregar Ítem</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Ítems del Presupuesto</div>
+                <div id="itemsList">
+                    <p class="vacio">No hay ítems agregados</p>
+                </div>
+                <div class="totals">
+                    <div class="total-row">
+                        <span>Subtotal:</span>
+                        <span id="subtotal">$0,00</span>
+                    </div>
+                    <div class="input-group" style="margin: 10px 0;">
+                        <label>Descuento (%)</label>
+                        <input type="number" id="descuento" value="0" min="0" max="100" step="any" inputmode="decimal" oninput="calcularTotales(); guardarBorrador();">
+                    </div>
+                    <div class="total-row discount-row">
+                        <span>Descuento:</span>
+                        <span id="montoDescuento">- $0,00</span>
+                    </div>
+                    <div class="total-row final">
+                        <span>TOTAL:</span>
+                        <span id="total">$0,00</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Observaciones</div>
+                <div class="input-group">
+                    <textarea id="observaciones" placeholder="Observaciones adicionales..."></textarea>
+                </div>
+                <button class="btn btn-outline" onclick="nuevoPresupuesto()">🗑️ Empezar de nuevo</button>
+            </div>
+        </div>
+
+        <!-- ============ GUARDADOS ============ -->
+        <div id="tab-guardados" class="tab-content">
+            <div class="input-group">
+                <input type="search" class="campo" id="buscarGuardado" placeholder="🔍 Buscar por cliente, dirección o número" oninput="mostrarPresupuestos()">
+            </div>
+            <div id="presupuestosList"></div>
+        </div>
+
+        <!-- ============ PRECIOS ============ -->
+        <div id="tab-precios" class="tab-content">
+            <div class="card">
+                <div class="card-title">Agregar precio</div>
+                <div class="input-group">
+                    <label>Categoría</label>
+                    <input type="text" id="nuevaCategoria" list="listaCategorias" placeholder="Ej: Canalización en Losa">
+                    <datalist id="listaCategorias"></datalist>
+                </div>
+                <div class="input-group">
+                    <label>Descripción</label>
+                    <input type="text" id="nuevaDescripcion" placeholder="Ej: Cañería metálica">
+                </div>
+                <div class="input-row">
+                    <div class="input-group">
+                        <label>Precio ($)</label>
+                        <input type="number" id="nuevoPrecio" inputmode="decimal" placeholder="0" step="any">
+                    </div>
+                    <div class="input-group">
+                        <label>Unidad</label>
+                        <input type="text" id="nuevaUnidad" placeholder="boca, ud, m">
+                    </div>
+                </div>
+                <button class="btn btn-primary" onclick="agregarPrecio()">Agregar Precio</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Aumentar precios</div>
+                <div class="input-row">
+                    <div class="input-group">
+                        <label>Porcentaje (%)</label>
+                        <input type="number" id="inputPorcentaje" inputmode="decimal" placeholder="Ej: 12,5" step="any">
+                    </div>
+                    <div class="input-group">
+                        <label>Aplicar a</label>
+                        <select id="categoriaAumento"></select>
+                    </div>
+                </div>
+                <button class="btn btn-success" onclick="aumentarPreciosPorcentaje()">Aplicar aumento</button>
+            </div>
+
+            <div class="card">
+                <div class="card-title">Precios cargados</div>
+                <input type="search" class="campo" id="buscarPrecio" placeholder="🔍 Buscar precio" oninput="mostrarPrecios()">
+                <div id="preciosList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Barra fija con el total -->
+    <div class="barra-accion" id="barraNuevo">
+        <div class="info">
+            <div class="grande" id="barraTotal">$0,00</div>
+            <div class="chico" id="barraItems">0 ítems</div>
+        </div>
+        <button class="btn btn-success" id="btnGuardar" onclick="guardarPresupuesto()">💾 Guardar</button>
+    </div>
+
+    <script src="jspdf.umd.min.js"></script>
+    <script src="logo.js"></script>
+    <script src="comun.js"></script>
+    <script>
+        // ================= BASE DE DATOS =================
+        const DB = {
+            precios: LS.get('precios', []),
+            presupuestos: LS.get('presupuestos', []),
+            savePrecios() { LS.set('precios', this.precios); },
+            savePresupuestos() { LS.set('presupuestos', this.presupuestos); }
+        };
+
+        const PRECIOS_INICIALES = [
+            {categoria: 'Servicios Básicos', descripcion: 'Visita: Inspección y Presupuesto', precio: 45324, unidad: 'visita'},
+            {categoria: 'Servicios Básicos', descripcion: 'Boca Completa', precio: 90490, unidad: 'boca'},
+            {categoria: 'Servicios Básicos', descripcion: 'Hora de Trabajo', precio: 45324, unidad: 'hora'},
+            {categoria: 'Canalización en Losa', descripcion: 'En losa con caño metálico', precio: 45811, unidad: 'boca'},
+            {categoria: 'Canalización en Losa', descripcion: 'En loseta con caño metálico', precio: 48101, unidad: 'boca'},
+            {categoria: 'Amurado en Mampostería', descripcion: 'Ladrillo común x boca', precio: 52061, unidad: 'boca'},
+            {categoria: 'Amurado en Mampostería', descripcion: 'Ladrillo hueco x boca', precio: 50824, unidad: 'boca'},
+            {categoria: 'Amurado en Mampostería', descripcion: 'Ladrillo común x metro', precio: 12442, unidad: 'metro'},
+            {categoria: 'Amurado en Mampostería', descripcion: 'Ladrillo hueco x metro', precio: 12199, unidad: 'metro'},
+            {categoria: 'Amurado de cañería a la vista', descripcion: 'Metal, PVC, Cablecanal (14x30)', precio: 41611, unidad: 'boca'},
+            {categoria: 'Pase de viga y/o columna', descripcion: 'A razón de una boca en viga y/o columna', precio: 48318, unidad: 'boca'},
+            {categoria: 'Cable subterráneo', descripcion: 'tierra', precio: 45282, unidad: 'metro'},
+            {categoria: 'Cable subterráneo', descripcion: 'piso', precio: 48318, unidad: 'metro'},
+            {categoria: 'Cable subterráneo', descripcion: 'adicional por caja de paso tierra', precio: 49728, unidad: 'ud'},
+            {categoria: 'Cable subterráneo', descripcion: 'adicional por caja de paso piso', precio: 53101, unidad: 'ud'},
+            {categoria: 'Tableros Monofásicos', descripcion: 'Tablero Principal con 1 ID y 1 TM + PAT', precio: 267314, unidad: 'ud'},
+            {categoria: 'Tableros Monofásicos', descripcion: 'Solo PAT', precio: 135684, unidad: 'ud'},
+            {categoria: 'Tableros seccionales', descripcion: 'Hasta 8 polos', precio: 189986, unidad: 'ud'},
+            {categoria: 'Tableros seccionales', descripcion: '8 a 36 polos', precio: 760039, unidad: 'ud'},
+            {categoria: 'Tableros seccionales', descripcion: '36 a 54 polos', precio: 1140006, unidad: 'ud'},
+            {categoria: 'Artefactos de iluminación y otros', descripcion: 'Artefacto aplique simple', precio: 24798, unidad: 'ud'},
+            {categoria: 'Artefactos de iluminación y otros', descripcion: 'Artefacto colgante liviano 3 luces 1 efecto', precio: 49598, unidad: 'ud'},
+            {categoria: 'Artefactos de iluminación y otros', descripcion: 'Artefacto colgante liviano 6 luces 1 efecto', precio: 65704, unidad: 'ud'},
+            {categoria: 'Artefactos de iluminación y otros', descripcion: 'Artefacto colgante pesado - Minimo', precio: 86774, unidad: 'ud'},
+            {categoria: 'Artefactos de iluminación y otros', descripcion: 'Equipo tubo LED simple 7 a 36 W', precio: 49598, unidad: 'ud'},
+            {categoria: 'Artefactos de iluminación y otros', descripcion: 'Equipo tubo LED doble 7 a 36 W', precio: 61055, unidad: 'ud'},
+            {categoria: 'Artefactos de iluminación y otros', descripcion: 'Ventilador de techo', precio: 90490, unidad: 'ud'},
+            {categoria: 'Artefactos de iluminación y otros', descripcion: 'Ventilador de techo con luminaria', precio: 113148, unidad: 'ud'},
+            {categoria: 'Cableado', descripcion: 'Cableado en obra nueva canalizada por el profesional', precio: 22265, unidad: 'boca'},
+            {categoria: 'Cableado', descripcion: 'Cableado en obra nueva canalizada por otro profesional', precio: 31002, unidad: 'boca'},
+            {categoria: 'Re cableado', descripcion: 'con artefacto', precio: 46490, unidad: 'ud'},
+            {categoria: 'Re cableado', descripcion: 'sin artefacto', precio: 31002, unidad: 'ud'},
+            {categoria: 'Puntos y Tomas', descripcion: 'Punto, toma simple, portalámpara', precio: 16160, unidad: 'boca'},
+            {categoria: 'Puntos y Tomas', descripcion: 'Toma doble', precio: 20467, unidad: 'boca'},
+            {categoria: 'Puntos y Tomas', descripcion: 'Punto Combinado', precio: 17393, unidad: 'boca'},
+            {categoria: 'Acometida', descripcion: 'Gabinete 1 medidor Monofasico', precio: 189986, unidad: 'ud'},
+            {categoria: 'Acometida', descripcion: 'Gabinete 2 medidores Monofasicos', precio: 271512, unidad: 'ud'},
+            {categoria: 'Acometida', descripcion: 'PAT de Servicio (jabalina + caja insp.)', precio: 135684, unidad: 'ud'},
+            {categoria: 'Acometida', descripcion: 'Pilar completo (Gabinete, TP, Caño y PAT)', precio: 746466, unidad: 'ud'},
+            {categoria: 'Acometida', descripcion: 'Agregado de un gabinete de medidor + TP', precio: 271512, unidad: 'ud'},
+            {categoria: 'Emergencia/Urgencia', descripcion: 'Lun. a vie. 8 a 20 hs. Atención inmediata (Hasta 5hs)', precio: 84200, unidad: 'ud'},
+            {categoria: 'Emergencia/Urgencia', descripcion: 'Lun. a vie. 8 a 20 hs. adicional por hora', precio: 22500, unidad: 'ud'},
+            {categoria: 'Emergencia/Urgencia', descripcion: 'Sábados Domingos y Feriados (Hasta 5hs)', precio: 129800, unidad: 'ud'},
+            {categoria: 'Emergencia/Urgencia', descripcion: 'Sábados Domingos y Feriados adicional por hora', precio: 22900, unidad: 'ud'},
+            {categoria: 'Ayudante', descripcion: 'Mano de obra por 8 hs', precio: 57151, unidad: 'ud'},
+        ];
+
+        // Variables globales
+        let itemsPresupuesto = [];
+        let preciosPorCategoria = {};
+        let editandoId = null;
+        let itemElegido = null; // ítem elegido desde el buscador
+
+        // ================= INICIO =================
+        document.addEventListener('DOMContentLoaded', function () {
+            migrarDatos();
+            actualizarCategorias();
+            recuperarBorrador();
+            mostrarPresupuestos();
+
+            // Guardar borrador mientras se escribe
+            ['clienteNombre', 'clienteDireccion', 'clienteTelefono', 'observaciones'].forEach(id => {
+                document.getElementById(id).addEventListener('input', guardarBorrador);
+            });
+
+            // Abrir desde otra pantalla: ?editar=ID o ?ver=ID
+            const params = new URLSearchParams(location.search);
+            if (params.get('editar')) editarPresupuesto(Number(params.get('editar')));
+            if (params.get('ver')) verPresupuesto(Number(params.get('ver')));
+            if (params.get('editar') || params.get('ver')) history.replaceState(null, '', 'presupuestos.html');
+        });
+
+        // Carga los precios de ejemplo UNA sola vez y corrige errores de versiones anteriores.
+        // (Antes los precios borrados volvían a aparecer cada vez que se abría la app.)
+        function migrarDatos() {
+            const version = LS.get('preciosVersion', 0);
+            if (version < 2) {
+                if (DB.precios.length === 0) {
+                    DB.precios = PRECIOS_INICIALES.map(p => ({ ...p }));
+                } else {
+                    DB.precios.forEach(p => {
+                        if (p.categoria === 'Artefactos de Iluminación') p.categoria = 'Artefactos de iluminación y otros';
+                        if (p.categoria === 'Amurado en Mampostería' && / x metro$/.test(p.descripcion) && p.unidad === 'boca') p.unidad = 'metro';
+                        if (p.descripcion === 'Metal, PVC, Cablecanar (14x30)') p.descripcion = 'Metal, PVC, Cablecanal (14x30)';
+                    });
+                }
+                DB.savePrecios();
+                LS.set('preciosVersion', 2);
+            }
+        }
+
+        // ================= PESTAÑAS =================
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            document.getElementById(`tab-${tab}`).classList.add('active');
+            document.getElementById('barraNuevo').classList.toggle('hidden', tab !== 'nuevo');
+            document.body.classList.toggle('con-barra', tab === 'nuevo');
+
+            if (tab === 'guardados') mostrarPresupuestos();
+            else if (tab === 'precios') mostrarPrecios();
+            window.scrollTo(0, 0);
+        }
+
+        // ================= CATEGORÍAS E ÍTEMS =================
+        function actualizarCategorias() {
+            preciosPorCategoria = {};
+            DB.precios.forEach(p => {
+                if (!preciosPorCategoria[p.categoria]) preciosPorCategoria[p.categoria] = [];
+                preciosPorCategoria[p.categoria].push(p);
+            });
+
+            const cats = Object.keys(preciosPorCategoria).sort((a, b) => a.localeCompare(b, 'es'));
+
+            const select = document.getElementById('categoria');
+            const actual = select.value;
+            select.innerHTML = '<option value="">Seleccione una categoría</option>' +
+                '<option value="Conceptos Varios">✏️ Conceptos Varios (precio a mano)</option>' +
+                cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+            if (actual) { select.value = actual; cargarItems(); }
+
+            document.getElementById('listaCategorias').innerHTML = cats.map(c => `<option value="${esc(c)}">`).join('');
+            document.getElementById('categoriaAumento').innerHTML =
+                '<option value="">Todas las categorías</option>' +
+                cats.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+        }
+
+        function cargarItems() {
+            const categoria = document.getElementById('categoria').value;
+            const selectItem = document.getElementById('item');
+            const conceptoManual = document.getElementById('conceptoManual');
+
+            selectItem.innerHTML = '<option value="">Seleccione un ítem</option>';
+
+            if (categoria === 'Conceptos Varios') {
+                conceptoManual.classList.remove('hidden');
+                document.getElementById('grupoItem').classList.add('hidden');
+                return;
+            }
+            conceptoManual.classList.add('hidden');
+            document.getElementById('grupoItem').classList.remove('hidden');
+
+            if (categoria && preciosPorCategoria[categoria]) {
+                preciosPorCategoria[categoria].forEach((item, index) => {
+                    const option = document.createElement('option');
+                    option.value = index;
+                    option.textContent = `${item.descripcion} - $${formatNumber(item.precio)} / ${item.unidad}`;
+                    selectItem.appendChild(option);
+                });
+            }
+        }
+
+        // Buscador de ítems en todas las categorías
+        function normalizar(s) {
+            return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+        }
+        function buscarItems() {
+            const q = normalizar(document.getElementById('buscarItem').value.trim());
+            const cont = document.getElementById('resultadosBusqueda');
+            if (q.length < 2) { cont.classList.add('hidden'); cont.innerHTML = ''; return; }
+            const palabras = q.split(/\s+/);
+            const res = [];
+            Object.keys(preciosPorCategoria).forEach(cat => {
+                preciosPorCategoria[cat].forEach((p, i) => {
+                    const texto = normalizar(cat + ' ' + p.descripcion);
+                    if (palabras.every(w => texto.includes(w))) res.push({ cat, i, p });
+                });
+            });
+            cont.classList.remove('hidden');
+            if (res.length === 0) {
+                cont.innerHTML = '<div class="vacio">Sin resultados</div>';
+                return;
+            }
+            cont.innerHTML = res.slice(0, 40).map(r => `
+                <div class="resultado" data-cat="${esc(r.cat)}" data-i="${r.i}">
+                    <div class="r-desc">${esc(r.p.descripcion)}</div>
+                    <div class="r-det">${esc(r.cat)} · $${formatNumber(r.p.precio)} / ${esc(r.p.unidad)}</div>
+                </div>`).join('');
+        }
+        document.getElementById('resultadosBusqueda').addEventListener('click', e => {
+            const r = e.target.closest('.resultado');
+            if (!r) return;
+            const sel = document.getElementById('categoria');
+            sel.value = r.dataset.cat;
+            cargarItems();
+            document.getElementById('item').value = r.dataset.i;
+            document.getElementById('buscarItem').value = '';
+            buscarItems();
+            document.getElementById('cantidad').focus();
+            document.getElementById('cantidad').select();
+        });
+
+        function pasoCantidad(d) {
+            const inp = document.getElementById('cantidad');
+            inp.value = Math.max(1, (parseFloat(inp.value) || 0) + d);
+        }
+
+        function agregarItem() {
+            const categoria = document.getElementById('categoria').value;
+            const cantidad = parseFloat(document.getElementById('cantidad').value);
+
+            if (!categoria) { toast('Elegí una categoría o buscá un ítem', 'error'); return; }
+            if (!cantidad || cantidad <= 0) { toast('Ingresá una cantidad', 'error'); return; }
+
+            if (categoria === 'Conceptos Varios') {
+                const descripcion = document.getElementById('descripcionManual').value.trim();
+                const precio = parseFloat(document.getElementById('precioManual').value);
+                if (!descripcion || isNaN(precio)) { toast('Ingresá descripción y precio', 'error'); return; }
+
+                itemsPresupuesto.push({
+                    categoria, descripcion, cantidad,
+                    precioUnitario: precio, unidad: 'ud', subtotal: precio * cantidad
+                });
+                document.getElementById('descripcionManual').value = '';
+                document.getElementById('precioManual').value = '';
+            } else {
+                const itemIndex = document.getElementById('item').value;
+                if (itemIndex === '') { toast('Seleccioná un ítem', 'error'); return; }
+                const item = preciosPorCategoria[categoria][itemIndex];
+                itemsPresupuesto.push({
+                    categoria, descripcion: item.descripcion, cantidad,
+                    precioUnitario: item.precio, unidad: item.unidad, subtotal: item.precio * cantidad
+                });
+            }
+
+            mostrarItems();
+            calcularTotales();
+            guardarBorrador();
+            document.getElementById('cantidad').value = 1;
+            document.getElementById('item').value = '';
+            toast('Ítem agregado', 'ok');
+        }
+
+        function eliminarItem(index) {
+            if (confirm('¿Eliminar este ítem?')) {
+                itemsPresupuesto.splice(index, 1);
+                mostrarItems();
+                calcularTotales();
+                guardarBorrador();
+            }
+        }
+
+        function cambiarCantidadItem(index, valor) {
+            const it = itemsPresupuesto[index];
+            const c = Math.max(0, parseFloat(valor) || 0);
+            if (c === 0) { eliminarItem(index); mostrarItems(); return; }
+            it.cantidad = c;
+            it.subtotal = it.precioUnitario * c;
+            mostrarItems();
+            calcularTotales();
+            guardarBorrador();
+        }
+
+        function mostrarItems() {
+            const lista = document.getElementById('itemsList');
+            if (itemsPresupuesto.length === 0) {
+                lista.innerHTML = '<p class="vacio">No hay ítems agregados</p>';
+                return;
+            }
+            lista.innerHTML = itemsPresupuesto.map((item, index) => `
+                <div class="item">
+                    <div class="item-top">
+                        <div>
+                            <div class="item-description">${esc(item.descripcion)}</div>
+                            <div class="item-cat">${esc(item.categoria)}</div>
+                        </div>
+                        <div class="item-price">$${formatNumber(item.subtotal)}</div>
+                    </div>
+                    <div class="item-bottom">
+                        <div class="qty">
+                            <button type="button" onclick="cambiarCantidadItem(${index}, ${item.cantidad - 1})">−</button>
+                            <input type="number" inputmode="decimal" step="any" value="${item.cantidad}" onchange="cambiarCantidadItem(${index}, this.value)">
+                            <button type="button" onclick="cambiarCantidadItem(${index}, ${item.cantidad + 1})">+</button>
+                        </div>
+                        <div class="item-detail">${esc(item.unidad)} × $${formatNumber(item.precioUnitario)}</div>
+                        <button class="btn-x" onclick="eliminarItem(${index})" aria-label="Eliminar">✕</button>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function calcularTotales() {
+            const subtotal = itemsPresupuesto.reduce((sum, item) => sum + item.subtotal, 0);
+            const descuentoPorcentaje = parseFloat(document.getElementById('descuento').value) || 0;
+            const montoDescuento = subtotal * (descuentoPorcentaje / 100);
+            const total = subtotal - montoDescuento;
+
+            document.getElementById('subtotal').textContent = '$' + formatNumber(subtotal);
+            document.getElementById('montoDescuento').textContent = '- $' + formatNumber(montoDescuento);
+            document.getElementById('total').textContent = '$' + formatNumber(total);
+            document.getElementById('barraTotal').textContent = '$' + formatNumber(total);
+            const n = itemsPresupuesto.length;
+            document.getElementById('barraItems').textContent =
+                n + (n === 1 ? ' ítem' : ' ítems') + (descuentoPorcentaje ? ` · ${descuentoPorcentaje}% desc.` : '');
+        }
+
+        // ================= BORRADOR (no se pierde si se cierra la app) =================
+        function guardarBorrador() {
+            LS.set('borradorPresupuesto', {
+                editandoId,
+                cliente: {
+                    nombre: document.getElementById('clienteNombre').value,
+                    direccion: document.getElementById('clienteDireccion').value,
+                    telefono: document.getElementById('clienteTelefono').value
+                },
+                observaciones: document.getElementById('observaciones').value,
+                descuento: document.getElementById('descuento').value,
+                items: itemsPresupuesto
+            });
+        }
+
+        function recuperarBorrador() {
+            const b = LS.get('borradorPresupuesto', null);
+            if (!b) return;
+            const tieneAlgo = (b.items && b.items.length) || (b.cliente && b.cliente.nombre) || b.observaciones;
+            if (!tieneAlgo) return;
+            cargarEnFormulario(b.cliente || {}, b.items || [], b.descuento, b.observaciones);
+            if (b.editandoId && DB.presupuestos.some(p => p.id === b.editandoId)) {
+                ponerModoEdicion(b.editandoId);
+            }
+            toast('Se recuperó lo que estabas cargando');
+        }
+
+        function borrarBorrador() {
+            localStorage.removeItem('borradorPresupuesto');
+        }
+
+        function cargarEnFormulario(cliente, items, descuento, observaciones) {
+            document.getElementById('clienteNombre').value = cliente.nombre || '';
+            document.getElementById('clienteDireccion').value = cliente.direccion || '';
+            document.getElementById('clienteTelefono').value = cliente.telefono || '';
+            document.getElementById('observaciones').value = observaciones || '';
+            document.getElementById('descuento').value = descuento || 0;
+            itemsPresupuesto = JSON.parse(JSON.stringify(items || []));
+            mostrarItems();
+            calcularTotales();
+        }
+
+        function limpiarFormulario() {
+            editandoId = null;
+            cargarEnFormulario({}, [], 0, '');
+            document.getElementById('avisoEdicion').classList.add('hidden');
+            document.getElementById('btnGuardar').textContent = '💾 Guardar';
+            borrarBorrador();
+        }
+
+        function nuevoPresupuesto() {
+            if ((itemsPresupuesto.length || document.getElementById('clienteNombre').value.trim()) &&
+                !confirm('¿Borrar lo cargado y empezar un presupuesto nuevo?')) return;
+            limpiarFormulario();
+            window.scrollTo(0, 0);
+        }
+
+        // ================= GUARDAR / EDITAR =================
+        function siguienteNumero() {
+            const año = new Date().getFullYear();
+            // Usa el número más alto del año + 1 (así no se repiten aunque se borre alguno)
+            const max = DB.presupuestos
+                .filter(p => p.numero && p.numero.startsWith(año + '-'))
+                .reduce((m, p) => Math.max(m, parseInt(p.numero.split('-')[1]) || 0), 0);
+            return `${año}-${String(max + 1).padStart(4, '0')}`;
+        }
+
+        function guardarPresupuesto() {
+            const clienteNombre = document.getElementById('clienteNombre').value.trim();
+            const clienteDireccion = document.getElementById('clienteDireccion').value.trim();
+            const clienteTelefono = document.getElementById('clienteTelefono').value.trim();
+            const observaciones = document.getElementById('observaciones').value.trim();
+
+            if (!clienteNombre) {
+                toast('Ingresá el nombre del cliente', 'error');
+                document.getElementById('clienteNombre').focus();
+                return;
+            }
+            if (itemsPresupuesto.length === 0) { toast('Agregá al menos un ítem', 'error'); return; }
+
+            const subtotal = itemsPresupuesto.reduce((sum, item) => sum + item.subtotal, 0);
+            const descuentoPorcentaje = parseFloat(document.getElementById('descuento').value) || 0;
+            const montoDescuento = subtotal * (descuentoPorcentaje / 100);
+            const total = subtotal - montoDescuento;
+            const datos = {
+                cliente: { nombre: clienteNombre, direccion: clienteDireccion, telefono: clienteTelefono },
+                items: itemsPresupuesto,
+                subtotal, descuentoPorcentaje, montoDescuento, total, observaciones
+            };
+
+            let id;
+            const index = editandoId ? DB.presupuestos.findIndex(p => p.id === editandoId) : -1;
+            if (index >= 0) {
+                DB.presupuestos[index] = { ...DB.presupuestos[index], ...datos };
+                id = editandoId;
+                toast('Presupuesto actualizado', 'ok');
+            } else {
+                id = Date.now();
+                DB.presupuestos.push({ id, numero: siguienteNumero(), fecha: new Date().toISOString(), ...datos });
+                toast('Presupuesto guardado', 'ok');
+            }
+
+            DB.savePresupuestos();
+            limpiarFormulario();
+            switchTab('guardados');
+            resaltar(id);
+        }
+
+        function ponerModoEdicion(id) {
+            const p = DB.presupuestos.find(x => x.id === id);
+            editandoId = id;
+            document.getElementById('avisoEdicionTexto').textContent = `✏️ Editando N° ${p ? p.numero : ''}`;
+            document.getElementById('avisoEdicion').classList.remove('hidden');
+            document.getElementById('btnGuardar').textContent = '💾 Actualizar';
+        }
+
+        function editarPresupuesto(id) {
+            const presupuesto = DB.presupuestos.find(p => p.id === id);
+            if (!presupuesto) return;
+            cargarEnFormulario(presupuesto.cliente, presupuesto.items, presupuesto.descuentoPorcentaje, presupuesto.observaciones);
+            ponerModoEdicion(id);
+            guardarBorrador();
+            switchTab('nuevo');
+        }
+
+        function cancelarEdicion() {
+            if (!confirm('¿Descartar los cambios de este presupuesto?')) return;
+            limpiarFormulario();
+        }
+
+        function duplicarPresupuesto(id) {
+            const p = DB.presupuestos.find(x => x.id === id);
+            if (!p) return;
+            editandoId = null;
+            cargarEnFormulario(p.cliente, p.items, p.descuentoPorcentaje, p.observaciones);
+            document.getElementById('avisoEdicion').classList.add('hidden');
+            document.getElementById('btnGuardar').textContent = '💾 Guardar';
+            guardarBorrador();
+            switchTab('nuevo');
+            toast('Copia lista para modificar. Se guardará con número nuevo');
+        }
+
+        // ================= GUARDADOS =================
+        function listaDeMateriales(presupuestoId) {
+            return LS.get('listasGuardadas', []).find(l => l.presupuestoId === presupuestoId);
+        }
+
+        function mostrarPresupuestos() {
+            const lista = document.getElementById('presupuestosList');
+            if (DB.presupuestos.length === 0) {
+                lista.innerHTML = '<div class="card"><p class="vacio">No hay presupuestos guardados</p></div>';
+                return;
+            }
+            const q = normalizar(document.getElementById('buscarGuardado').value.trim());
+            const filtrados = DB.presupuestos.slice().reverse().filter(p =>
+                !q || normalizar(`${p.numero} ${p.cliente.nombre} ${p.cliente.direccion} ${p.cliente.telefono}`).includes(q));
+
+            if (filtrados.length === 0) {
+                lista.innerHTML = '<div class="card"><p class="vacio">Sin resultados</p></div>';
+                return;
+            }
+
+            lista.innerHTML = filtrados.map(p => {
+                const mat = listaDeMateriales(p.id);
+                return `
+                <div class="presupuesto-item" id="pres-${p.id}">
+                    <div class="presupuesto-header">
+                        <div class="presupuesto-numero">N° ${esc(p.numero)}</div>
+                        <div class="presupuesto-total">$${formatNumber(p.total)}</div>
+                    </div>
+                    <div class="presupuesto-info"><strong>Cliente:</strong> ${esc(p.cliente.nombre)}</div>
+                    <div class="presupuesto-info"><strong>Fecha:</strong> ${formatDate(p.fecha)}</div>
+                    ${p.cliente.direccion ? `<div class="presupuesto-info"><strong>Dirección:</strong> ${esc(p.cliente.direccion)}</div>` : ''}
+                    ${p.cliente.telefono ? `<div class="presupuesto-info"><strong>Teléfono:</strong> ${esc(p.cliente.telefono)}</div>` : ''}
+                    ${mat ? `<div style="margin-top:6px;"><span class="badge verde">🧰 Tiene lista de materiales</span></div>` : ''}
+                    <div class="presupuesto-actions">
+                        <button class="btn btn-success" onclick="compartirPresupuesto(${p.id})">📤 Enviar PDF</button>
+                        <button class="btn btn-primary" onclick="editarPresupuesto(${p.id})">✏️ Editar</button>
+                        <a class="btn btn-outline" href="materiales.html?presupuesto=${p.id}">🧰 Materiales</a>
+                        <button class="btn btn-secondary" onclick="masOpciones(${p.id})">⋯ Más</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function masOpciones(id) {
+            const p = DB.presupuestos.find(x => x.id === id);
+            if (!p) return;
+            abrirHoja(`N° ${p.numero} · ${p.cliente.nombre}`, [
+                { texto: '⬇ Descargar PDF', accion: () => descargarPresupuesto(id) },
+                { texto: '📄 Duplicar como nuevo', accion: () => duplicarPresupuesto(id) },
+                { texto: '🗑️ Eliminar', clase: 'btn-danger', accion: () => eliminarPresupuesto(id) }
+            ]);
+        }
+
+        function verPresupuesto(id) {
+            switchTab('guardados');
+            resaltar(id);
+        }
+
+        function resaltar(id) {
+            setTimeout(() => {
+                const el = document.getElementById('pres-' + id);
+                if (!el) return;
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                el.classList.add('resaltado');
+                setTimeout(() => el.classList.remove('resaltado'), 2000);
+            }, 100);
+        }
+
+        function eliminarPresupuesto(id) {
+            if (confirm('¿Eliminar este presupuesto?')) {
+                DB.presupuestos = DB.presupuestos.filter(p => p.id !== id);
+                DB.savePresupuestos();
+                mostrarPresupuestos();
+                toast('Presupuesto eliminado');
+            }
+        }
+
+        // ================= PDF =================
+        function crearPDF(presupuesto) {
+            const cfg = getConfig();
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            const LIMITE = 268; // donde empieza el pie de página
+            let y = 20;
+
+            const X_DESC = 20, ANCHO_DESC = 82, X_CANT = 125, X_PUNIT = 158, X_SUB = 190;
+
+            function encabezadoTabla() {
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(10);
+                doc.setTextColor(0);
+                doc.text('Descripción', X_DESC, y);
+                doc.text('Cant.', X_CANT, y, { align: 'right' });
+                doc.text('P. Unit', X_PUNIT, y, { align: 'right' });
+                doc.text('Subtotal', X_SUB, y, { align: 'right' });
+                y += 3;
+                doc.setDrawColor(0);
+                doc.line(20, y, 190, y);
+                y += 6;
+            }
+
+            // Salta de página si no entra el bloque. Si es la tabla, repite el encabezado.
+            function espacio(alto, conTabla) {
+                if (y + alto > LIMITE) {
+                    doc.addPage();
+                    y = 20;
+                    if (conTabla) encabezadoTabla();
+                }
+            }
+
+            // Logo y marca de agua
+            doc.addImage(LOGO_B64, 'PNG', 20, 10, 30, 30);
+            doc.setGState(new doc.GState({ opacity: 0.07 }));
+            doc.addImage(LOGO_B64, 'PNG', 55, 90, 100, 100);
+            doc.setGState(new doc.GState({ opacity: 1 }));
+            y = 45;
+
+            // Encabezado empresa
+            doc.setFontSize(11);
+            doc.setFont('helvetica', 'normal');
+            if (cfg.rubro) doc.text(cfg.rubro, 20, y + 6);
+            if (cfg.telefono) doc.text('Tel: ' + cfg.telefono, 20, y + 12);
+
+            doc.setFontSize(16);
+            doc.setFont('helvetica', 'bold');
+            doc.text('PRESUPUESTO', 190, y, { align: 'right' });
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'normal');
+            doc.text(`N° ${presupuesto.numero}`, 190, y + 6, { align: 'right' });
+            doc.text(`Fecha: ${formatDate(presupuesto.fecha)}`, 190, y + 12, { align: 'right' });
+
+            y += 20;
+            doc.line(20, y, 190, y);
+            y += 8;
+
+            // Datos del cliente
+            doc.setFont('helvetica', 'bold');
+            doc.text('Datos del Cliente', 20, y);
+            y += 7;
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Nombre: ${presupuesto.cliente.nombre}`, 20, y); y += 6;
+            if (presupuesto.cliente.direccion) { doc.text(`Dirección: ${presupuesto.cliente.direccion}`, 20, y); y += 6; }
+            if (presupuesto.cliente.telefono) { doc.text(`Teléfono: ${presupuesto.cliente.telefono}`, 20, y); y += 6; }
+            y += 4;
+            doc.line(20, y, 190, y);
+            y += 8;
+
+            // Tabla de ítems, agrupada por categoría
+            encabezadoTabla();
+            const grupos = [];
+            presupuesto.items.forEach(it => {
+                let g = grupos.find(x => x.categoria === it.categoria);
+                if (!g) { g = { categoria: it.categoria, items: [] }; grupos.push(g); }
+                g.items.push(it);
+            });
+
+            grupos.forEach(g => {
+                espacio(12, true);
+                doc.setFont('helvetica', 'bold');
+                doc.setFontSize(10.5);
+                doc.setTextColor(46, 125, 50);
+                doc.text(g.categoria, X_DESC, y);
+                doc.setTextColor(0);
+                y += 6;
+
+                doc.setFont('helvetica', 'normal');
+                doc.setFontSize(10);
+                g.items.forEach(item => {
+                    const lineas = doc.splitTextToSize(item.descripcion, ANCHO_DESC);
+                    const alto = lineas.length * 5;
+                    espacio(alto + 1, true);
+                    doc.text(lineas, X_DESC + 4, y);
+                    doc.text(`${formatCantidad(item.cantidad)} ${item.unidad}`, X_CANT, y, { align: 'right' });
+                    doc.text('$' + formatNumber(item.precioUnitario), X_PUNIT, y, { align: 'right' });
+                    doc.text('$' + formatNumber(item.subtotal), X_SUB, y, { align: 'right' });
+                    y += alto + 1;
+                });
+                y += 2;
+            });
+
+            // Totales
+            espacio(30);
+            y += 2;
+            doc.setDrawColor(0);
+            doc.line(110, y, 190, y);
+            y += 7;
+            doc.setFontSize(10);
+            doc.setFont('helvetica', 'normal');
+            doc.text('SUBTOTAL:', 140, y, { align: 'right' });
+            doc.text('$' + formatNumber(presupuesto.subtotal), X_SUB, y, { align: 'right' });
+
+            if (presupuesto.descuentoPorcentaje > 0) {
+                y += 6;
+                doc.setTextColor(211, 47, 47);
+                doc.text(`Descuento (${presupuesto.descuentoPorcentaje}%):`, 140, y, { align: 'right' });
+                doc.text('- $' + formatNumber(presupuesto.montoDescuento), X_SUB, y, { align: 'right' });
+                doc.setTextColor(0);
+            }
+
+            y += 8;
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(13);
+            doc.text('TOTAL:', 140, y, { align: 'right' });
+            doc.text('$' + formatNumber(presupuesto.total), X_SUB, y, { align: 'right' });
+            y += 10;
+
+            // Observaciones
+            doc.setFontSize(10);
+            if (presupuesto.observaciones) {
+                const lineas = doc.splitTextToSize(presupuesto.observaciones, 170);
+                espacio(8 + lineas.length * 5);
+                doc.setFont('helvetica', 'bold');
+                doc.text('Observaciones:', 20, y);
+                y += 6;
+                doc.setFont('helvetica', 'normal');
+                doc.text(lineas, 20, y);
+                y += lineas.length * 5 + 4;
+            }
+
+            // Validez y leyenda
+            const leyenda = cfg.leyenda ? doc.splitTextToSize(cfg.leyenda, 170) : [];
+            espacio(14 + leyenda.length * 4);
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(10);
+            doc.text('VALIDEZ DEL PRESUPUESTO:', 20, y);
+            y += 5;
+            doc.setFont('helvetica', 'normal');
+            doc.text(`Este presupuesto tiene una validez de ${cfg.validez} días.`, 20, y);
+            y += 6;
+            if (leyenda.length) {
+                doc.setTextColor(80);
+                doc.setFontSize(8);
+                doc.text(leyenda, 20, y);
+                doc.setTextColor(0);
+            }
+
+            // Pie de página en todas las hojas
+            const totalPages = doc.internal.getNumberOfPages();
+            for (let i = 1; i <= totalPages; i++) {
+                doc.setPage(i);
+                doc.setFontSize(8);
+                doc.setTextColor(80);
+                doc.setDrawColor(200);
+                doc.line(20, 283, 190, 283);
+                if (cfg.whatsapp) doc.text('WhatsApp: ' + cfg.whatsapp, 105, 289, { align: 'center' });
+
+                // Colibrí: marca de agua pequeña y discreta, abajo a la izquierda
+                doc.setGState(new doc.GState({ opacity: 0.22 }));
+                doc.addImage(COLIBRI_B64, 'PNG', 20, 284.5, 8.5, 6.8);
+                doc.setGState(new doc.GState({ opacity: 1 }));
+                doc.text(`Página ${i} de ${totalPages}`, 190, 289, { align: 'right' });
+            }
+            doc.setTextColor(0);
+            return doc;
+        }
+
+        function archivoPresupuesto(p) {
+            return `Presupuesto_${p.numero}_${nombreArchivo(p.cliente.nombre)}.pdf`;
+        }
+
+        function compartirPresupuesto(id) {
+            const p = DB.presupuestos.find(x => x.id === id);
+            if (!p) { toast('No se encontró el presupuesto', 'error'); return; }
+            compartirPDF(crearPDF(p), archivoPresupuesto(p), `Presupuesto N° ${p.numero}`);
+        }
+
+        function descargarPresupuesto(id) {
+            const p = DB.presupuestos.find(x => x.id === id);
+            if (!p) return;
+            crearPDF(p).save(archivoPresupuesto(p));
+        }
+
+        // ================= PRECIOS =================
+        function agregarPrecio() {
+            const categoria = document.getElementById('nuevaCategoria').value.trim();
+            const descripcion = document.getElementById('nuevaDescripcion').value.trim();
+            const precio = parseFloat(document.getElementById('nuevoPrecio').value);
+            const unidad = document.getElementById('nuevaUnidad').value.trim();
+
+            if (!categoria || !descripcion || isNaN(precio) || !unidad) {
+                toast('Completá todos los campos', 'error');
+                return;
+            }
+            DB.precios.push({ categoria, descripcion, precio, unidad });
+            DB.savePrecios();
+            actualizarCategorias();
+            mostrarPrecios();
+
+            document.getElementById('nuevaDescripcion').value = '';
+            document.getElementById('nuevoPrecio').value = '';
+            toast('Precio agregado', 'ok');
+        }
+
+        function aumentarPreciosPorcentaje() {
+            const porcentaje = parseFloat(document.getElementById('inputPorcentaje').value);
+            const categoria = document.getElementById('categoriaAumento').value;
+            if (isNaN(porcentaje)) { toast('Ingresá un porcentaje válido', 'error'); return; }
+
+            const destino = categoria ? `la categoría "${categoria}"` : 'TODOS los precios';
+            if (!confirm(`¿Aumentar ${porcentaje}% a ${destino}?`)) return;
+
+            const factor = 1 + porcentaje / 100;
+            DB.precios.forEach(p => {
+                if (categoria && p.categoria !== categoria) return;
+                p.precio = parseFloat((p.precio * factor).toFixed(2));
+            });
+            DB.savePrecios();
+            actualizarCategorias();
+            mostrarPrecios();
+            document.getElementById('inputPorcentaje').value = '';
+            toast('Precios actualizados', 'ok');
+        }
+
+        function mostrarPrecios() {
+            const lista = document.getElementById('preciosList');
+            if (DB.precios.length === 0) {
+                lista.innerHTML = '<p class="vacio">No hay precios cargados</p>';
+                return;
+            }
+            const q = normalizar(document.getElementById('buscarPrecio').value.trim());
+            const categorias = {};
+            DB.precios.forEach((p, index) => {
+                if (q && !normalizar(p.categoria + ' ' + p.descripcion).includes(q)) return;
+                if (!categorias[p.categoria]) categorias[p.categoria] = [];
+                categorias[p.categoria].push({ ...p, index });
+            });
+
+            const cats = Object.keys(categorias).sort((a, b) => a.localeCompare(b, 'es'));
+            if (cats.length === 0) { lista.innerHTML = '<p class="vacio">Sin resultados</p>'; return; }
+
+            lista.innerHTML = cats.map(cat => `
+                <div class="precio-cat">${esc(cat)}</div>
+                ${categorias[cat].map(item => `
+                    <div class="precio-fila">
+                        <div style="min-width:0;">
+                            <div style="font-weight:600;">${esc(item.descripcion)}</div>
+                            <div class="muted">por ${esc(item.unidad)}</div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                            <input type="number" inputmode="decimal" step="any" value="${item.precio}"
+                                onchange="modificarPrecio(${item.index}, this.value)">
+                            <button class="btn-x" onclick="eliminarPrecio(${item.index})" aria-label="Eliminar">✕</button>
+                        </div>
+                    </div>`).join('')}
+            `).join('');
+        }
+
+        function modificarPrecio(index, nuevoPrecio) {
+            nuevoPrecio = parseFloat(nuevoPrecio);
+            if (isNaN(nuevoPrecio)) { toast('Precio inválido', 'error'); return; }
+            DB.precios[index].precio = nuevoPrecio;
+            DB.savePrecios();
+            actualizarCategorias();
+            toast('Precio actualizado', 'ok');
+        }
+
+        function eliminarPrecio(index) {
+            if (confirm(`¿Eliminar "${DB.precios[index].descripcion}"?`)) {
+                DB.precios.splice(index, 1);
+                DB.savePrecios();
+                actualizarCategorias();
+                mostrarPrecios();
+            }
+        }
+
+        navInferior('presupuestos');
+    </script>
+</body>
+</html>

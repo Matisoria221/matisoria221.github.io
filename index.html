@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#2E7D32">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <title>DAM - Instalaciones Eléctricas</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" href="icon-192.png">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <link rel="stylesheet" href="comun.css">
+    <style>
+        .hero { text-align: center; padding: 10px 0 4px; }
+        .hero img { width: 120px; height: 120px; border-radius: 22px; box-shadow: 0 4px 14px rgba(0,0,0,.15); }
+        .hero h2 { margin-top: 10px; font-size: 20px; }
+        .hero p { color: #666; font-size: 14px; }
+
+        .accesos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 16px 0; }
+        .acceso {
+            background: white; border-radius: 16px; padding: 18px 12px;
+            text-align: center; text-decoration: none; color: #222;
+            box-shadow: 0 1px 4px rgba(0,0,0,.08);
+            border: 2px solid transparent;
+        }
+        .acceso:active { transform: scale(.97); border-color: var(--prim); }
+        .acceso .ico { font-size: 40px; }
+        .acceso .tit { font-weight: 700; font-size: 16px; margin-top: 6px; }
+        .acceso .sub { color: #777; font-size: 13px; margin-top: 2px; }
+
+        .aviso-respaldo {
+            background: #fff3e0; border: 1px solid #ffcc80; color: #8a4b00;
+            border-radius: 10px; padding: 10px 12px; font-size: 14px; margin-bottom: 12px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <img src="logo.png" alt="DAM">
+        <div>
+            <h1>DAM</h1>
+            <p>Instalaciones Eléctricas</p>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="hero">
+            <img src="logo.png" alt="Logo DAM">
+            <h2 id="saludoEmpresa">DAM</h2>
+            <p id="saludoRubro">Instalaciones Eléctricas</p>
+        </div>
+
+        <div class="accesos">
+            <a class="acceso" href="presupuestos.html">
+                <div class="ico">📝</div>
+                <div class="tit">Presupuestos</div>
+                <div class="sub" id="cuentaPresupuestos">0 guardados</div>
+            </a>
+            <a class="acceso" href="materiales.html">
+                <div class="ico">🧰</div>
+                <div class="tit">Materiales</div>
+                <div class="sub" id="cuentaListas">0 listas</div>
+            </a>
+        </div>
+
+        <!-- Respaldo -->
+        <div class="card">
+            <div class="card-title">💾 Copia de seguridad</div>
+            <div id="avisoRespaldo" class="aviso-respaldo hidden"></div>
+            <p class="muted" style="margin-bottom:12px;">
+                Tus presupuestos, precios y listas se guardan solo en este teléfono.
+                Hacé una copia de vez en cuando y guardala en Drive o mandatela por WhatsApp.
+                Si cambiás de teléfono, la restaurás desde acá.
+            </p>
+            <div class="btn-row">
+                <button class="btn btn-success" onclick="exportarRespaldo()">⬇ Hacer copia</button>
+                <button class="btn btn-outline" onclick="document.getElementById('archivoRespaldo').click()">⬆ Restaurar</button>
+            </div>
+            <input type="file" id="archivoRespaldo" accept=".json,application/json" class="hidden" onchange="importarRespaldo(this)">
+            <p class="muted" id="ultimoRespaldo" style="margin-top:10px;"></p>
+        </div>
+
+        <!-- Datos de la empresa -->
+        <div class="card">
+            <div class="card-title">⚙️ Mis datos (aparecen en los PDF)</div>
+            <div class="input-group">
+                <label>Nombre</label>
+                <input type="text" id="cfgEmpresa">
+            </div>
+            <div class="input-group">
+                <label>Rubro / subtítulo</label>
+                <input type="text" id="cfgRubro">
+            </div>
+            <div class="input-row">
+                <div class="input-group">
+                    <label>Teléfono</label>
+                    <input type="tel" id="cfgTelefono" inputmode="tel">
+                </div>
+                <div class="input-group">
+                    <label>WhatsApp</label>
+                    <input type="tel" id="cfgWhatsapp" inputmode="tel">
+                </div>
+            </div>
+            <div class="input-group">
+                <label>Validez del presupuesto (días)</label>
+                <input type="number" id="cfgValidez" inputmode="numeric" min="1">
+            </div>
+            <div class="input-group">
+                <label>Leyenda al pie del presupuesto</label>
+                <textarea id="cfgLeyenda"></textarea>
+            </div>
+            <button class="btn btn-primary" onclick="guardarConfig()">Guardar mis datos</button>
+        </div>
+
+        <p class="muted" style="text-align:center; margin: 8px 0 16px;">DAM · versión 2.1</p>
+    </div>
+
+    <script src="comun.js"></script>
+    <script>
+        const CLAVES_RESPALDO = ['precios', 'presupuestos', 'listasGuardadas', 'configEmpresa', 'preciosVersion'];
+
+        function cargarInicio() {
+            const cfg = getConfig();
+            document.getElementById('saludoEmpresa').textContent = cfg.empresa;
+            document.getElementById('saludoRubro').textContent = cfg.rubro;
+
+            const np = LS.get('presupuestos', []).length;
+            const nl = LS.get('listasGuardadas', []).length;
+            document.getElementById('cuentaPresupuestos').textContent = np + (np === 1 ? ' guardado' : ' guardados');
+            document.getElementById('cuentaListas').textContent = nl + (nl === 1 ? ' lista' : ' listas');
+
+            document.getElementById('cfgEmpresa').value = cfg.empresa;
+            document.getElementById('cfgRubro').value = cfg.rubro;
+            document.getElementById('cfgTelefono').value = cfg.telefono;
+            document.getElementById('cfgWhatsapp').value = cfg.whatsapp;
+            document.getElementById('cfgValidez').value = cfg.validez;
+            document.getElementById('cfgLeyenda').value = cfg.leyenda;
+
+            // Recordatorio de copia de seguridad
+            const ultimo = LS.get('ultimoRespaldo', null);
+            const aviso = document.getElementById('avisoRespaldo');
+            document.getElementById('ultimoRespaldo').textContent = ultimo
+                ? 'Última copia: ' + new Date(ultimo).toLocaleDateString('es-AR')
+                : 'Todavía no hiciste ninguna copia.';
+            const dias = ultimo ? (Date.now() - new Date(ultimo).getTime()) / 86400000 : Infinity;
+            if ((np + nl) > 0 && dias > 15) {
+                aviso.textContent = ultimo
+                    ? `⚠️ Hace ${Math.floor(dias)} días que no hacés una copia de seguridad.`
+                    : '⚠️ Tenés datos guardados y ninguna copia de seguridad.';
+                aviso.classList.remove('hidden');
+            } else {
+                aviso.classList.add('hidden');
+            }
+        }
+
+        function guardarConfig() {
+            const cfg = {
+                empresa: document.getElementById('cfgEmpresa').value.trim() || CONFIG_DEFAULT.empresa,
+                rubro: document.getElementById('cfgRubro').value.trim(),
+                telefono: document.getElementById('cfgTelefono').value.trim(),
+                whatsapp: document.getElementById('cfgWhatsapp').value.trim(),
+                validez: parseInt(document.getElementById('cfgValidez').value) || CONFIG_DEFAULT.validez,
+                leyenda: document.getElementById('cfgLeyenda').value.trim()
+            };
+            LS.set('configEmpresa', cfg);
+            cargarInicio();
+            toast('Datos guardados', 'ok');
+        }
+
+        function exportarRespaldo() {
+            const datos = { app: 'DAM', version: 2, fecha: new Date().toISOString(), datos: {} };
+            CLAVES_RESPALDO.forEach(k => {
+                const v = localStorage.getItem(k);
+                if (v !== null) datos.datos[k] = JSON.parse(v);
+            });
+            const blob = new Blob([JSON.stringify(datos, null, 1)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `DAM_respaldo_${hoyISO()}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+            LS.set('ultimoRespaldo', new Date().toISOString());
+            cargarInicio();
+            toast('Copia descargada. Guardala en Drive o WhatsApp', 'ok');
+        }
+
+        function importarRespaldo(input) {
+            const archivo = input.files[0];
+            input.value = '';
+            if (!archivo) return;
+            const lector = new FileReader();
+            lector.onload = () => {
+                let r;
+                try { r = JSON.parse(lector.result); } catch (e) { r = null; }
+                if (!r || r.app !== 'DAM' || !r.datos) {
+                    toast('El archivo no es una copia de DAM', 'error');
+                    return;
+                }
+                const np = (r.datos.presupuestos || []).length;
+                const nl = (r.datos.listasGuardadas || []).length;
+                if (!confirm(`Copia del ${new Date(r.fecha).toLocaleDateString('es-AR')}: ${np} presupuestos y ${nl} listas.\n\nSe reemplazarán los datos actuales de este teléfono. ¿Continuar?`)) return;
+                CLAVES_RESPALDO.forEach(k => {
+                    if (k in r.datos) localStorage.setItem(k, JSON.stringify(r.datos[k]));
+                });
+                cargarInicio();
+                toast('Datos restaurados', 'ok');
+            };
+            lector.readAsText(archivo);
+        }
+
+        navInferior('inicio');
+        cargarInicio();
+    </script>
+</body>
+</html>
