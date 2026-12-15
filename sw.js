@@ -1,6 +1,6 @@
 // Service worker DAM: hace que la app funcione sin internet.
-// Cada vez que subas cambios, aumentá el número de versión (dam-v4, dam-v5...).
-const CACHE = 'dam-v3';
+// Cada vez que subas cambios, aumentá el número de versión (dam-v6, dam-v7...).
+const CACHE = 'dam-v5';
 const ARCHIVOS = [
   './',
   './index.html',
@@ -8,6 +8,9 @@ const ARCHIVOS = [
   './materiales.html',
   './comun.css',
   './comun.js',
+  './firebase-bundle.js',
+  './firebase-config.js',
+  './nube.js',
   './logo.js',
   './jspdf.umd.min.js',
   './manifest.json',
@@ -30,20 +33,23 @@ self.addEventListener('activate', event => {
   );
 });
 
-// Responde rápido desde el teléfono y, si hay internet, actualiza en segundo plano.
+// Primero intenta traer la versión nueva de internet (así los cambios llegan enseguida).
+// Si no hay conexión o tarda más de 3 segundos, usa la copia guardada en el teléfono.
 self.addEventListener('fetch', event => {
   const req = event.request;
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.open(CACHE).then(cache =>
-      cache.match(req, { ignoreSearch: true }).then(enCache => {
-        const deRed = fetch(req).then(resp => {
-          if (resp && resp.ok) cache.put(req, resp.clone());
-          return resp;
-        }).catch(() => enCache);
-        return enCache || deRed;
-      })
-    )
+    caches.open(CACHE).then(cache => {
+      const deRed = fetch(req).then(resp => {
+        if (resp && resp.ok) cache.put(req, resp.clone());
+        return resp;
+      });
+      const deCache = () => cache.match(req, { ignoreSearch: true });
+      const plazo = new Promise(resolve => setTimeout(resolve, 3000));
+      return Promise.race([deRed, plazo.then(deCache)])
+        .then(r => r || deRed)
+        .catch(() => deCache().then(r => r || deRed));
+    })
   );
 });

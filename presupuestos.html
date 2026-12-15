@@ -259,12 +259,15 @@
     <script src="jspdf.umd.min.js"></script>
     <script src="logo.js"></script>
     <script src="comun.js"></script>
+    <script src="firebase-bundle.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="nube.js"></script>
     <script>
         // ================= BASE DE DATOS =================
         const DB = {
             precios: LS.get('precios', []),
             presupuestos: LS.get('presupuestos', []),
-            savePrecios() { LS.set('precios', this.precios); },
+            savePrecios() { LS.set('precios', this.precios); Nube.guardarPrecios(this.precios); },
             savePresupuestos() { LS.set('presupuestos', this.presupuestos); }
         };
 
@@ -623,16 +626,20 @@
         }
 
         // ================= GUARDAR / EDITAR =================
-        function siguienteNumero() {
+        async function siguienteNumero() {
             const año = new Date().getFullYear();
-            // Usa el número más alto del año + 1 (así no se repiten aunque se borre alguno)
+            // Usa el número más alto del año + 1 (así no se repiten aunque se borre alguno).
+            // Con la nube activa, el número sale de un contador compartido por todos los teléfonos.
             const max = DB.presupuestos
                 .filter(p => p.numero && p.numero.startsWith(año + '-'))
                 .reduce((m, p) => Math.max(m, parseInt(p.numero.split('-')[1]) || 0), 0);
-            return `${año}-${String(max + 1).padStart(4, '0')}`;
+            const n = await Nube.siguienteNumero(String(año), max);
+            return `${año}-${String(n).padStart(4, '0')}`;
         }
 
-        function guardarPresupuesto() {
+        let guardando = false;
+        async function guardarPresupuesto() {
+            if (guardando) return;
             const clienteNombre = document.getElementById('clienteNombre').value.trim();
             const clienteDireccion = document.getElementById('clienteDireccion').value.trim();
             const clienteTelefono = document.getElementById('clienteTelefono').value.trim();
@@ -655,19 +662,28 @@
                 subtotal, descuentoPorcentaje, montoDescuento, total, observaciones
             };
 
-            let id;
+            let id, guardado;
             const index = editandoId ? DB.presupuestos.findIndex(p => p.id === editandoId) : -1;
             if (index >= 0) {
-                DB.presupuestos[index] = { ...DB.presupuestos[index], ...datos };
+                guardado = { ...DB.presupuestos[index], ...datos };
+                DB.presupuestos[index] = guardado;
                 id = editandoId;
                 toast('Presupuesto actualizado', 'ok');
             } else {
+                guardando = true;
+                const boton = document.getElementById('btnGuardar');
+                boton.disabled = true;
+                let numero;
+                try { numero = await siguienteNumero(); }
+                finally { guardando = false; boton.disabled = false; }
                 id = Date.now();
-                DB.presupuestos.push({ id, numero: siguienteNumero(), fecha: new Date().toISOString(), ...datos });
+                guardado = { id, numero, fecha: new Date().toISOString(), ...datos };
+                DB.presupuestos.push(guardado);
                 toast('Presupuesto guardado', 'ok');
             }
 
             DB.savePresupuestos();
+            Nube.guardarPresupuesto(guardado);
             limpiarFormulario();
             switchTab('guardados');
             resaltar(id);
@@ -739,6 +755,7 @@
                     <div class="presupuesto-info"><strong>Fecha:</strong> ${formatDate(p.fecha)}</div>
                     ${p.cliente.direccion ? `<div class="presupuesto-info"><strong>Dirección:</strong> ${esc(p.cliente.direccion)}</div>` : ''}
                     ${p.cliente.telefono ? `<div class="presupuesto-info"><strong>Teléfono:</strong> ${esc(p.cliente.telefono)}</div>` : ''}
+                    ${p.modificadoPor ? `<div class="muted">Últ. cambio: ${esc(p.modificadoPor.split('@')[0])}${p.modificado ? ' · ' + formatDate(p.modificado) : ''}</div>` : ''}
                     ${mat ? `<div style="margin-top:6px;"><span class="badge verde">🧰 Tiene lista de materiales</span></div>` : ''}
                     <div class="presupuesto-actions">
                         <button class="btn btn-success" onclick="compartirPresupuesto(${p.id})">📤 Enviar PDF</button>
@@ -779,6 +796,7 @@
             if (confirm('¿Eliminar este presupuesto?')) {
                 DB.presupuestos = DB.presupuestos.filter(p => p.id !== id);
                 DB.savePresupuestos();
+                Nube.borrarPresupuesto(id);
                 mostrarPresupuestos();
                 toast('Presupuesto eliminado');
             }
@@ -1071,6 +1089,20 @@
                 mostrarPrecios();
             }
         }
+
+        // Cambios que llegan de otros teléfonos
+        document.addEventListener('nube', e => {
+            const tipo = e.detail;
+            if (tipo === 'presupuestos') {
+                DB.presupuestos = LS.get('presupuestos', []);
+                if (document.getElementById('tab-guardados').classList.contains('active')) mostrarPresupuestos();
+            } else if (tipo === 'precios') {
+                DB.precios = LS.get('precios', []);
+                actualizarCategorias();
+                const escribiendo = document.activeElement && document.activeElement.closest && document.activeElement.closest('#preciosList');
+                if (document.getElementById('tab-precios').classList.contains('active') && !escribiendo) mostrarPrecios();
+            }
+        });
 
         navInferior('presupuestos');
     </script>

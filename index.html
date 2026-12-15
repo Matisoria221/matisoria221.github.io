@@ -64,6 +64,12 @@
             </a>
         </div>
 
+        <!-- Cuenta / nube -->
+        <div class="card" id="cuenta">
+            <div class="card-title">☁️ Datos compartidos</div>
+            <div id="cuentaContenido"></div>
+        </div>
+
         <!-- Respaldo -->
         <div class="card">
             <div class="card-title">💾 Copia de seguridad</div>
@@ -113,10 +119,13 @@
             <button class="btn btn-primary" onclick="guardarConfig()">Guardar mis datos</button>
         </div>
 
-        <p class="muted" style="text-align:center; margin: 8px 0 16px;">DAM · versión 2.1</p>
+        <p class="muted" style="text-align:center; margin: 8px 0 16px;">DAM · versión 3.0</p>
     </div>
 
     <script src="comun.js"></script>
+    <script src="firebase-bundle.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="nube.js"></script>
     <script>
         const CLAVES_RESPALDO = ['precios', 'presupuestos', 'listasGuardadas', 'configEmpresa', 'preciosVersion'];
 
@@ -164,6 +173,7 @@
                 leyenda: document.getElementById('cfgLeyenda').value.trim()
             };
             LS.set('configEmpresa', cfg);
+            Nube.guardarConfig(cfg);
             cargarInicio();
             toast('Datos guardados', 'ok');
         }
@@ -206,13 +216,94 @@
                     if (k in r.datos) localStorage.setItem(k, JSON.stringify(r.datos[k]));
                 });
                 cargarInicio();
+                if (Nube.conectado()) {
+                    if (confirm('¿Subir estos datos a la nube para que los vean todos?\n\nSi no, los cambios de la nube los van a reemplazar.')) {
+                        Nube.subirTodo()
+                            .then(() => toast('Datos restaurados y subidos a la nube', 'ok'))
+                            .catch(() => toast('No se pudieron subir. Revisá la conexión', 'error'));
+                        return;
+                    }
+                }
                 toast('Datos restaurados', 'ok');
             };
             lector.readAsText(archivo);
         }
 
+        // ----- Cuenta y sincronización -----
+        function pintarCuenta() {
+            const c = document.getElementById('cuentaContenido');
+            if (!Nube.activa) {
+                c.innerHTML = `<p class="muted">Todavía no está configurada la nube: los datos quedan solo en este teléfono.</p>`;
+                return;
+            }
+            const u = Nube.usuario();
+            if (!u) {
+                if (document.getElementById('loginEmail')) return; // no borrar lo que se está escribiendo
+                c.innerHTML = `
+                    <p class="muted" style="margin-bottom:12px;">Iniciá sesión para ver y guardar los presupuestos, precios y listas de todo el equipo.</p>
+                    <div class="input-group">
+                        <label>Email</label>
+                        <input type="email" id="loginEmail" autocomplete="username" inputmode="email">
+                    </div>
+                    <div class="input-group">
+                        <label>Contraseña</label>
+                        <input type="password" id="loginClave" autocomplete="current-password">
+                    </div>
+                    <button class="btn btn-primary" id="btnEntrar" onclick="iniciarSesion()">Entrar</button>
+                    <button class="btn btn-sm btn-outline" style="margin-top:10px;width:100%;" onclick="olvideClave()">Olvidé mi contraseña</button>`;
+                return;
+            }
+            c.innerHTML = `
+                <p style="margin-bottom:6px;">👤 <strong>${esc(u.email)}</strong></p>
+                <p class="muted" style="margin-bottom:12px;">Estado: ${esc(Nube.textoEstado())}</p>
+                ${Nube.estado() === 'sin-permiso' ? '<p class="muted" style="color:var(--rojo);margin-bottom:12px;">Este email no está autorizado. Pedile a Matías que lo agregue.</p>' : ''}
+                <button class="btn btn-outline" onclick="cerrarSesion()">Cerrar sesión</button>`;
+        }
+
+        async function iniciarSesion() {
+            const email = document.getElementById('loginEmail').value;
+            const clave = document.getElementById('loginClave').value;
+            if (!email || !clave) { toast('Completá email y contraseña', 'error'); return; }
+            const b = document.getElementById('btnEntrar');
+            b.disabled = true; b.textContent = 'Entrando…';
+            try {
+                await Nube.entrar(email, clave);
+                toast('Sesión iniciada', 'ok');
+            } catch (e) {
+                const msj = {
+                    'auth/invalid-credential': 'Email o contraseña incorrectos',
+                    'auth/wrong-password': 'Contraseña incorrecta',
+                    'auth/user-not-found': 'Ese email no tiene cuenta',
+                    'auth/invalid-email': 'El email no es válido',
+                    'auth/too-many-requests': 'Demasiados intentos. Probá en unos minutos',
+                    'auth/network-request-failed': 'Sin conexión a internet'
+                }[e.code] || 'No se pudo iniciar sesión';
+                toast(msj, 'error');
+                b.disabled = false; b.textContent = 'Entrar';
+            }
+        }
+
+        async function olvideClave() {
+            const email = (document.getElementById('loginEmail') || {}).value;
+            if (!email) { toast('Escribí tu email arriba primero', 'error'); return; }
+            try {
+                await Nube.recuperarClave(email);
+                toast('Te mandamos un email para cambiar la contraseña', 'ok');
+            } catch (e) {
+                toast('No se pudo enviar el email', 'error');
+            }
+        }
+
+        async function cerrarSesion() {
+            if (!confirm('¿Cerrar sesión? Los datos dejan de sincronizarse en este teléfono.')) return;
+            await Nube.salir();
+        }
+
+        document.addEventListener('nube', () => { cargarInicio(); pintarCuenta(); });
+
         navInferior('inicio');
         cargarInicio();
+        pintarCuenta();
     </script>
 </body>
 </html>

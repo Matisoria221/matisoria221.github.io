@@ -152,6 +152,9 @@
     <script src="jspdf.umd.min.js"></script>
     <script src="logo.js"></script>
     <script src="comun.js"></script>
+    <script src="firebase-bundle.js"></script>
+    <script src="firebase-config.js"></script>
+    <script src="nube.js"></script>
     <script>
         // IMPORTANTE: no cambiar el orden de los materiales dentro de cada categoría,
         // las listas guardadas usan la posición. Para agregar nuevos, ponerlos al final.
@@ -347,7 +350,7 @@
             if (document.activeElement !== inp) inp.value = cant || '';
             fila.classList.toggle('cargado', cant > 0);
             const v = fila.querySelector('.varillas');
-            if (v) v.textContent = cant ? `${calcularVarillas(cant)} varillas de 3m` : '';
+            if (v) v.textContent = cant ? `→ ${calcularVarillas(cant)} ${calcularVarillas(cant) === 1 ? 'varilla' : 'varillas'} de 3 m` : '';
         }
 
         function pintarBadges() {
@@ -564,15 +567,19 @@
 
             listasGuardadas = LS.get('listasGuardadas', []);
             const i = listaActualId ? listasGuardadas.findIndex(l => l.id === listaActualId) : -1;
+            let guardada;
             if (i >= 0) {
-                listasGuardadas[i] = { ...listasGuardadas[i], ...datos };
+                guardada = { ...listasGuardadas[i], ...datos };
+                listasGuardadas[i] = guardada;
                 toast('Lista actualizada', 'ok');
             } else {
                 listaActualId = Date.now();
-                listasGuardadas.push({ id: listaActualId, ...datos });
+                guardada = { id: listaActualId, ...datos };
+                listasGuardadas.push(guardada);
                 toast('Lista guardada', 'ok');
             }
             LS.set('listasGuardadas', listasGuardadas);
+            Nube.guardarLista(guardada);
             hayCambios = false;
             actualizarResumen();
             guardarBorrador();
@@ -602,6 +609,7 @@
             if (!confirm('¿Eliminar esta lista guardada?')) return;
             listasGuardadas = listasGuardadas.filter(l => l.id !== id);
             LS.set('listasGuardadas', listasGuardadas);
+            Nube.borrarLista(id);
             if (listaActualId === id) { listaActualId = null; hayCambios = true; actualizarResumen(); guardarBorrador(); }
             renderizarListasGuardadas();
         }
@@ -626,7 +634,7 @@
                     <div class="saved-list-title">${esc(l.nombre)}</div>
                     <div class="saved-list-date">
                         📅 Obra: ${formatDate(l.fecha)} · 💾 ${formatDate(l.fechaGuardado)}<br>
-                        📊 ${l.totalItems} materiales
+                        📊 ${l.totalItems} materiales${l.modificadoPor ? ' · 👤 ' + esc(l.modificadoPor.split('@')[0]) : ''}
                         ${l.presupuestoId ? `<br><span class="badge verde">📝 Presupuesto N° ${esc(l.presupuestoNumero)}</span>` : ''}
                     </div>
                     <div class="btn-row">
@@ -657,10 +665,13 @@
             ]);
         }
 
+        // Caños de PVC: se presupuestan en varillas de 3 m (medida comercial normalizada en Argentina)
         function textoCantidad(m) {
-            let t = `${formatCantidad(m.cantidad)} ${m.unidad === 'metros' ? 'm' : m.unidad}`;
-            if (m.esVarillas) t += ` (${calcularVarillas(m.cantidad)} varillas)`;
-            return t;
+            if (m.esVarillas) {
+                const v = calcularVarillas(m.cantidad);
+                return `${v} ${v === 1 ? 'varilla' : 'varillas'} de 3 m (${formatCantidad(m.cantidad)} m)`;
+            }
+            return `${formatCantidad(m.cantidad)} ${m.unidad === 'metros' ? 'm' : m.unidad}`;
         }
 
         function agrupar(materiales) {
@@ -740,6 +751,13 @@
                 y += 8;
 
                 doc.setFont('helvetica', 'normal');
+                if (g[categoria].some(m => m.esVarillas)) {
+                    doc.setFontSize(8);
+                    doc.setTextColor(110);
+                    doc.text('Caños de PVC en varillas de 3 m (medida comercial).', margin + 3, y);
+                    doc.setTextColor(0);
+                    y += 6;
+                }
                 doc.setFontSize(10);
                 g[categoria].forEach(m => {
                     if (y + 7 > LIMITE) { doc.addPage(); y = 20; }
@@ -811,6 +829,13 @@
             document.getElementById('projectDate').value = hoyISO();
             actualizarResumen();
         }
+
+        // Cambios que llegan de otros teléfonos
+        document.addEventListener('nube', e => {
+            if (e.detail !== 'listas') return;
+            listasGuardadas = LS.get('listasGuardadas', []);
+            if (document.getElementById('tab-listas').classList.contains('active')) renderizarListasGuardadas();
+        });
 
         navInferior('materiales');
     </script>
