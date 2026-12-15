@@ -14,7 +14,7 @@
 // };
 //
 // Estos datos NO son secretos: lo que protege la información son las reglas de seguridad de Firestore.
- const firebaseConfig = {
+ const FIREBASE_CONFIG = {
   apiKey: "AIzaSyAoG8O_YLPeN2t2cws6i41YlOnnFa6OKa4",
   authDomain: "dam-app-b2b88.firebaseapp.com",
   projectId: "dam-app-b2b88",
